@@ -46,6 +46,10 @@
     imageTitle: "私を作ったマジック9枚",
     generating: "生成中...",
     shared: "共有しました！",
+    sharedWithImage: "画像とURLを共有しました！",
+    imageCopiedForPost: "画像をコピーしました！投稿欄で Ctrl+V / Cmd+V で貼り付けできます",
+    imageSavedForPost: "画像を保存しました！投稿欄に添付してシェアしてください",
+    openPostComposer: "投稿画面を開く",
     imageSaved: "画像を保存しました！",
     imageError: function (msg) { return "画像の生成に失敗しました: " + msg; },
     saveAsImage: "画像で保存",
@@ -56,6 +60,14 @@
 
   var T = (typeof window.SITE_LANG === "object") ? window.SITE_LANG : defaultLang;
 
+  // ── Analytics (GA4) ──
+  function track(eventName, params) {
+    if (typeof window.trackEvent !== "function") return;
+    var lang = (document.documentElement.lang === "en") ? "en" : "ja";
+    var payload = Object.assign({ lang: lang }, params || {});
+    window.trackEvent(eventName, payload);
+  }
+
   // ── Share Log ──
   var GAS_ENDPOINT = "https://script.google.com/macros/s/AKfycbxgt89hM12PZMQRsIzySr_FpQ16DIo0PAz69256fZQZKy_kHaqlOCCf8kVlY1FAqsxiEw/exec";
   var lastLogKey = "";
@@ -63,10 +75,14 @@
   var LOG_DEDUP_MS = 10000; // 同一内容は10秒以内に再送しない
 
   function logShare(platform) {
-    if (!GAS_ENDPOINT) return;
     var cards = selected.filter(Boolean).map(function (card) {
       return getDisplayName(card);
     });
+    track("share_cards", {
+      method: platform,
+      card_count: cards.length
+    });
+    if (!GAS_ENDPOINT) return;
     var lang = (document.documentElement.lang === "en") ? "en" : "ja";
     var url = buildShareUrl();
     var key = platform + "|" + lang + "|" + cards.join(",");
@@ -501,9 +517,21 @@
 
   function selectCard(card) {
     if (activeSlotIndex < 0 || activeSlotIndex >= MAX_CARDS) return;
+    var prevCount = filledCount();
+    var slotIndex = activeSlotIndex;
     selected[activeSlotIndex] = card;
     closeModal();
     renderGrid();
+    var nextCount = filledCount();
+    track("select_card", {
+      slot_index: slotIndex + 1,
+      filled_count: nextCount,
+      card_set: card.set || "",
+      card_lang: card.lang || ""
+    });
+    if (prevCount < MAX_CARDS && nextCount === MAX_CARDS) {
+      track("complete_9_cards", { filled_count: MAX_CARDS });
+    }
   }
 
   function removeCard(index) {
@@ -524,6 +552,7 @@
     renderGrid();
     warnEl.textContent = "";
     restoreStatusEl.textContent = "";
+    track("reset_cards", { action: "new" });
   }
 
   function clearAll() {
@@ -532,6 +561,7 @@
     isViewingShared = false;
     try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* */ }
     renderGrid();
+    track("reset_cards", { action: "clear" });
   }
 
   // ════════════════════════════════════════
@@ -697,6 +727,7 @@
     currentShownCards = 0;
 
     try {
+      track("search_cards", { include_all_langs: Boolean(allLangCheck.checked) });
       var fullQuery = allLangCheck.checked ? query : "(lang:ja OR lang:en) " + query;
       var url = API_BASE + "/cards/search?q=" + encodeURIComponent(fullQuery) + "&include_multilingual=true";
       await fetchAndAppendResults(url, true);
@@ -816,6 +847,9 @@
       renderGrid();
 
       var restored = filledCount();
+      if (isViewingShared && restored > 0) {
+        track("restore_shared_link", { restored_count: restored });
+      }
       if (notFound > 0) {
         setRestoreStatus(T.restoredPartial(restored, notFound), true);
       } else {
@@ -853,20 +887,144 @@
     }
   }
 
+  var cachedBlobKey = "";
+  var cachedBlob = null;
+
+  function getSelectionKey() {
+    return selected.map(function (c) { return c ? encodeCard(c) : ""; }).join(",");
+  }
+
+  async function getCardBlobCached() {
+    var key = getSelectionKey();
+    if (cachedBlob && cachedBlobKey === key) {
+      return cachedBlob;
+    }
+    var blob = await generateCardBlob();
+    if (blob) {
+      cachedBlobKey = key;
+      cachedBlob = blob;
+    }
+    return blob;
+  }
+
+  function downloadCardBlob(blob) {
+    var link = document.createElement("a");
+    link.download = "my-9-cards.png";
+    link.href = URL.createObjectURL(blob);
+    link.click();
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 10000);
+  }
+
+  async function tryCopyImageBlob(blob) {
+    if (!blob || !navigator.clipboard || typeof navigator.clipboard.write !== "function" || typeof window.ClipboardItem !== "function") {
+      return false;
+    }
+    try {
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function showShareNotice(message, fallbackUrl) {
+    warnEl.textContent = "";
+    warnEl.appendChild(document.createTextNode(message));
+    if (fallbackUrl) {
+      warnEl.appendChild(document.createTextNode(" "));
+      var a = document.createElement("a");
+      a.href = fallbackUrl;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = T.openPostComposer;
+      a.style.color = "#3b82f6";
+      a.style.textDecoration = "underline";
+      warnEl.appendChild(a);
+    }
+  }
+
+  async function shareToSocialWithImage(platform, intentUrl, triggerBtn) {
+    if (filledCount() === 0) return;
+
+    var shareUrl = buildShareUrl();
+    var text = T.shareText(shareUrl);
+    var originalLabel = triggerBtn ? triggerBtn.textContent : "";
+
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = T.generating;
+    }
+
+    try {
+      var blob = await getCardBlobCached();
+      var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+      // モバイル: Web Share API で 3×3 画像＋本文＋URL を一括共有
+      if (isMobile && blob && navigator.canShare && typeof navigator.share === "function") {
+        try {
+          var file = new File([blob], "my-9-cards.png", { type: "image/png" });
+          if (navigator.canShare({ files: [file] })) {
+            // iOS版アプリ等で text が落ちる場合の保険として本文をクリップボードへコピー
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(text);
+              }
+            } catch (ce) { /* ignore */ }
+            await navigator.share({ files: [file], text: text });
+            warnEl.textContent = T.sharedWithImage;
+            logShare(platform);
+            return;
+          }
+        } catch (e) {
+          if (e && e.name === "AbortError") {
+            return;
+          }
+          // 共有シート非対応・失敗時は下の投稿画面オープンへフォールバック
+        }
+      }
+
+      // PC 等: 画像をクリップボードへ自動コピー（非対応なら保存）＋ 投稿画面オープン
+      var copiedImage = false;
+      var savedImage = false;
+      if (blob) {
+        copiedImage = await tryCopyImageBlob(blob);
+        if (!copiedImage) {
+          downloadCardBlob(blob);
+          savedImage = true;
+        }
+      }
+
+      var win = window.open(intentUrl, "_blank");
+      var notice = copiedImage ? T.imageCopiedForPost : (savedImage ? T.imageSavedForPost : "");
+      if (notice) {
+        showShareNotice(notice, win ? null : intentUrl);
+      } else if (!win) {
+        showShareNotice("", intentUrl);
+      }
+      logShare(platform);
+    } catch (err) {
+      window.open(intentUrl, "_blank");
+      logShare(platform);
+    } finally {
+      if (triggerBtn) {
+        triggerBtn.disabled = filledCount() === 0;
+        triggerBtn.textContent = originalLabel;
+      }
+    }
+  }
+
   function shareOnX() {
     var shareUrl = buildShareUrl();
     var text = T.shareText(shareUrl);
     var tweetUrl = "https://x.com/intent/tweet?text=" + encodeURIComponent(text);
-    window.open(tweetUrl, "_blank");
-    logShare("x");
+    shareToSocialWithImage("x", tweetUrl, tweetBtn);
   }
 
   function shareOnBluesky() {
     var shareUrl = buildShareUrl();
     var text = T.shareText(shareUrl);
     var bskyUrl = "https://bsky.app/intent/compose?text=" + encodeURIComponent(text);
-    window.open(bskyUrl, "_blank");
-    logShare("bluesky");
+    shareToSocialWithImage("bluesky", bskyUrl, bskyBtn);
   }
 
   function shareOnReddit() {
@@ -994,7 +1152,7 @@
     saveImgBtn.textContent = T.generating;
 
     try {
-      var blob = await generateCardBlob();
+      var blob = await getCardBlobCached();
 
       var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
       var shared = false;
@@ -1014,11 +1172,7 @@
       }
 
       if (!shared) {
-        var link = document.createElement("a");
-        link.download = "my-9-cards.png";
-        link.href = URL.createObjectURL(blob);
-        link.click();
-        setTimeout(function () { URL.revokeObjectURL(link.href); }, 10000);
+        downloadCardBlob(blob);
         warnEl.textContent = T.imageSaved;
         logShare("image_save");
       }

@@ -1,0 +1,8 @@
+{
+  "name": "my-9-cards-mtg",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/site.test.mjs"
+  }
+}

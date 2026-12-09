@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://9cards.so1ro.com/</loc>
+    <lastmod>2026-12-09</lastmod>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://9cards.so1ro.com/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://9cards.so1ro.com/en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://9cards.so1ro.com/" />
+  </url>
+  <url>
+    <loc>https://9cards.so1ro.com/en</loc>
+    <lastmod>2026-12-09</lastmod>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://9cards.so1ro.com/" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://9cards.so1ro.com/en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://9cards.so1ro.com/" />
+  </url>
+</urlset>

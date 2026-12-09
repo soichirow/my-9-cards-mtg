@@ -4,7 +4,10 @@ MTGカードを選んで、あなたを表す9枚を共有しよう。
 
 ## サイトURL
 
-https://soichirow.github.io/my-9-cards-mtg/
+- **メイン（so1ro.com / 動的OGP対応）**: https://9cards.so1ro.com/ （英語版: https://9cards.so1ro.com/en）
+- **従来URL（GitHub Pages・引き続き稼働）**: https://soichirow.github.io/my-9-cards-mtg/ （英語版: https://soichirow.github.io/my-9-cards-mtg/en.html）
+
+> 既存の GitHub Pages URL は外部リンク互換性のため変更・リダイレクトせず維持します。検索エンジン向けの正規URL（`canonical`）と OGP は `https://9cards.so1ro.com/` に寄せています。
 
 ## つかいかた
 
@@ -17,8 +20,14 @@ https://soichirow.github.io/my-9-cards-mtg/
 
 - **ドラッグ&ドロップ** — カードの並び順を入れ替え
 - **他Ver** — 同じカードの別イラスト・別セットに変更
-- **リンクをコピー / リンクで開く** — 選んだカードをURLで共有
-- **画像で保存** — 3x3のカード画像を保存（保存時に名前を入力可能）
+- **リンクをコピー / SNS共有** — 選んだカードをURLで共有（`9cards.so1ro.com` の共有URLは選んだカードがそのまま OGP 画像でプレビューされます）
+- **画像で保存** — 3x3のカード画像をPNG保存
+
+## 運用・デプロイ
+
+- **GitHub Pages**: `master` ブランチのルートをそのまま配信
+- **Cloudflare Workers**: `wrangler.jsonc`（`src/worker.js` + Static Assets + Images Binding）で `9cards.so1ro.com` に配信
+- **テスト**: `npm test`
 
 ## クレジット
 

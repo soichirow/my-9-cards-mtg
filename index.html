@@ -3,27 +3,117 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>私を作ったマジック9枚</title>
-<meta name="description" content="MTGカードを選んで、あなたを表す9枚を共有しよう">
-<meta property="og:title" content="私を作ったマジック9枚">
-<meta property="og:description" content="MTGカードを選んで、あなたを表す9枚を共有しよう">
-<meta property="og:url" content="https://soichirow.github.io/my-9-cards-mtg/">
+<title>私を作ったマジック9枚｜MTGカード9枚ジェネレーター</title>
+<meta name="description" content="マジック：ザ・ギャザリング（MTG）のカードから自分を形作った9枚を選んで、3×3の画像やURLで共有できる無料ツール。日本語・英語検索、別イラスト・別セット切替、ドラッグ＆ドロップ並び替えに対応。">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#f3f6fb">
+<link rel="canonical" href="https://9cards.so1ro.com/">
+<link rel="alternate" hreflang="ja" href="https://9cards.so1ro.com/">
+<link rel="alternate" hreflang="en" href="https://9cards.so1ro.com/en">
+<link rel="alternate" hreflang="x-default" href="https://9cards.so1ro.com/">
+<meta property="og:site_name" content="私を作ったマジック9枚">
+<meta property="og:title" content="私を作ったマジック9枚｜MTGカード9枚ジェネレーター">
+<meta property="og:description" content="MTGカードから自分を形作った9枚を選んで、3×3の画像やURLで共有しよう。日本語・英語検索、別イラスト切替に対応。">
+<meta property="og:url" content="https://9cards.so1ro.com/">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://soichirow.github.io/my-9-cards-mtg/og-image.png">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:image" content="https://9cards.so1ro.com/og-image-ja.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="私を作ったマジック9枚 — 3×3のMTGカードグリッド共有ツール">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="私を作ったマジック9枚">
-<meta name="twitter:description" content="MTGカードを選んで、あなたを表す9枚を共有しよう">
-<meta name="twitter:image" content="https://soichirow.github.io/my-9-cards-mtg/og-image.png">
+<meta name="twitter:site" content="@black777cat">
+<meta name="twitter:creator" content="@black777cat">
+<meta name="twitter:title" content="私を作ったマジック9枚｜MTGカード9枚ジェネレーター">
+<meta name="twitter:description" content="MTGカードから自分を形作った9枚を選んで、3×3の画像やURLで共有しよう。">
+<meta name="twitter:image" content="https://9cards.so1ro.com/og-image-ja.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🃏</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://api.scryfall.com">
+<link rel="preconnect" href="https://cards.scryfall.io">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-0VL077X91B"></script>
+<script src="analytics.js" defer></script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3478445572654677" crossorigin="anonymous"></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "name": "私を作ったマジック9枚",
+      "alternateName": ["The 9 MTG Cards That Made Me", "MTG 9枚ジェネレーター"],
+      "url": "https://9cards.so1ro.com/",
+      "description": "マジック：ザ・ギャザリング（MTG）のカードから自分を形作った9枚を選んで、3×3の画像やURLで共有できる無料ツール。",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Any",
+      "inLanguage": ["ja", "en"],
+      "isAccessibleForFree": true,
+      "image": "https://9cards.so1ro.com/og-image-ja.png",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "JPY"
+      },
+      "author": {
+        "@type": "Person",
+        "name": "そういちろう",
+        "url": "https://so1ro.com/",
+        "sameAs": [
+          "https://x.com/black777cat",
+          "https://bsky.app/profile/black777cat.bsky.social",
+          "https://note.com/black777cat"
+        ]
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "9枚すべて揃っていなくても共有や画像保存ができますか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "はい、1枚以上選んでいればリンクのコピー、3×3画像の保存、X・Bluesky・Redditへの共有ができます。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "同じカードの別イラストや旧枠バージョンに変更できますか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "はい。検索結果の「他Ver」ボタンや、配置済みカードをタップ・ホバーして表示される「他Ver」から別のセットやイラスト・言語の版に切り替えられます。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "選んだカードは自動保存されますか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "選んだカードはお使いのブラウザ（localStorage）とURLパラメータに自動で反映されます。ログイン不要で続きから編集できます。"
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "スマートフォンでも3×3画像を保存できますか？",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "はい。「画像で保存」ボタンを押すと、対応端末ではOSの共有シートから写真保存やSNS投稿ができ、PCではPNGファイルとしてダウンロードされます。"
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
 </head>
 <body>
 
 <header>
-  <div class="lang-switch"><a href="en.html">English</a></div>
+  <div class="lang-switch"><a href="en.html" hreflang="en" lang="en">English</a></div>
   <h1>私を作ったマジック9枚</h1>
   <p class="subtitle">MTGカードを選んで、あなたを表す9枚を共有しよう</p>
 </header>
@@ -55,15 +145,46 @@
     <span class="support-sep">/</span>
     <a href="https://ko-fi.com/P5P11VGFXY" target="_blank" rel="noopener">Ko-fiで応援する</a>
   </div>
+
+  <section class="guide-section" aria-labelledby="guide-heading">
+    <h2 id="guide-heading">つかいかた・特徴</h2>
+    <p class="guide-lead">マジック：ザ・ギャザリング（MTG）の思い出のカードや相棒の9枚を3×3に並べて、画像やリンクで手軽にシェアできる無料ツールです。</p>
+    <ol class="guide-steps">
+      <li>空いているスロットをタップして検索モーダルを開く</li>
+      <li>日本語または英語でカード名を検索し、お気に入りの1枚を追加</li>
+      <li>「他Ver」で別イラスト・旧枠・別セットに変更、ドラッグ＆ドロップで並び替え</li>
+      <li>「画像で保存」や「X / Bluesky / Redditで共有」「リンクをコピー」で発信</li>
+    </ol>
+
+    <h3>よくある質問</h3>
+    <div class="faq-list">
+      <details class="faq-item">
+        <summary>9枚すべて揃っていなくても共有や画像保存ができますか？</summary>
+        <p>はい、1枚以上選んでいればリンクのコピー、3×3画像の保存、各SNSへの共有ができます。</p>
+      </details>
+      <details class="faq-item">
+        <summary>同じカードの別イラストや旧枠バージョンに変更できますか？</summary>
+        <p>検索結果の「他Ver」ボタン、または配置済みカードをタップ・ホバーして出る「他Ver」から別セットや別イラストに切り替えられます。</p>
+      </details>
+      <details class="faq-item">
+        <summary>選んだカードは自動保存されますか？</summary>
+        <p>はい。選択内容はブラウザとURLパラメータに自動反映されるため、ログイン不要で途中から再開できます。</p>
+      </details>
+      <details class="faq-item">
+        <summary>スマートフォンでも画像を保存できますか？</summary>
+        <p>はい。「画像で保存」を押すと、スマホでは共有シートから写真保存やSNS投稿、PCではPNGファイルとしてダウンロードできます。</p>
+      </details>
+    </div>
+  </section>
 </main>
 
 <footer>
-  <p class="footer-credit">Created by そういちろう</p>
+  <p class="footer-credit">Created by <a href="https://so1ro.com/" target="_blank" rel="noopener">そういちろう (so1ro.com)</a></p>
   <div class="footer-socials">
     <a href="https://x.com/black777cat" target="_blank" rel="noopener" title="X (Twitter)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg></a>
     <a href="https://bsky.app/profile/black777cat.bsky.social" target="_blank" rel="noopener" title="Bluesky"><svg viewBox="0 0 568 501" fill="currentColor"><path d="M123.121 33.664C188.241 82.553 258.281 181.68 284 234.873c25.719-53.192 95.759-152.32 160.879-201.21C491.866-1.611 568-28.906 568 57.947c0 17.346-9.945 145.713-15.778 166.555-20.275 72.453-94.155 90.933-159.875 79.748C507.222 323.8 536.444 388.56 473.333 453.32c-119.86 122.992-172.272-30.859-185.702-70.281-2.462-7.227-3.614-10.608-3.631-7.733-.017-2.875-1.169.506-3.631 7.733-13.43 39.422-65.842 193.273-185.702 70.281-63.111-64.76-33.889-129.52 80.986-149.071-65.72 11.185-139.6-7.295-159.875-79.748C10.945 203.659 1 75.291 1 57.946 1-28.906 76.134-1.611 123.121 33.664Z"/></svg></a>
   </div>
-  <p class="footer-links"><a href="https://note.com/black777cat" target="_blank" rel="noopener">note</a> / <a href="https://script.google.com/macros/s/AKfycbyzDxiyZ-O987clfo7qRDG-I4-x1b4MiOTFCQrvvbTUiUxPPww0kgbHaYAKrTQouCnp/exec" target="_blank" rel="noopener">EDHオタクカード画像一覧</a> / <a href="https://www.amazon.jp/hz/wishlist/ls/1Z0X9ZM1D65A7?ref_=wl_share" target="_blank" rel="noopener">ほしいものリスト</a></p>
+  <p class="footer-links"><a href="https://so1ro.com/" target="_blank" rel="noopener">公開ツール一覧</a> / <a href="https://note.com/black777cat" target="_blank" rel="noopener">note</a> / <a href="https://script.google.com/macros/s/AKfycbyzDxiyZ-O987clfo7qRDG-I4-x1b4MiOTFCQrvvbTUiUxPPww0kgbHaYAKrTQouCnp/exec" target="_blank" rel="noopener">EDHオタクカード画像一覧</a> / <a href="https://www.amazon.jp/hz/wishlist/ls/1Z0X9ZM1D65A7?ref_=wl_share" target="_blank" rel="noopener">ほしいものリスト</a> / <a href="https://so1ro.com/privacy" target="_blank" rel="noopener">プライバシーポリシー</a></p>
   <p class="footer-legal">Card data &amp; images from <a href="https://scryfall.com/" target="_blank" rel="noopener">Scryfall</a>. This site is unofficial Fan Content permitted under the <a href="https://company.wizards.com/en/legal/fancontentpolicy" target="_blank" rel="noopener">Fan Content Policy</a>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. &copy;Wizards of the Coast LLC.</p>
   <p class="footer-legal">Amazonのアソシエイトとして、当サイトは適格販売により収入を得ています。</p>
 </footer>
