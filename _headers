@@ -12,6 +12,12 @@
 /en
   Cache-Control: public, max-age=300, must-revalidate
 
+/2026
+  Cache-Control: public, max-age=300, must-revalidate
+
+/2026-en
+  Cache-Control: public, max-age=300, must-revalidate
+
 /*.html
   Cache-Control: public, max-age=300, must-revalidate
 

@@ -15,4 +15,18 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://9cards.so1ro.com/en" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://9cards.so1ro.com/" />
   </url>
+  <url>
+    <loc>https://9cards.so1ro.com/2026</loc>
+    <lastmod>2026-12-09</lastmod>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://9cards.so1ro.com/2026" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://9cards.so1ro.com/2026-en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://9cards.so1ro.com/2026" />
+  </url>
+  <url>
+    <loc>https://9cards.so1ro.com/2026-en</loc>
+    <lastmod>2026-12-09</lastmod>
+    <xhtml:link rel="alternate" hreflang="ja" href="https://9cards.so1ro.com/2026" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://9cards.so1ro.com/2026-en" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://9cards.so1ro.com/2026" />
+  </url>
 </urlset>

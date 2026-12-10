@@ -25,8 +25,14 @@ const LAYOUTS = {
     left: 42,
     top: 13,
     bg: {
-      ja: "/og-bg-wide-ja.png",
-      en: "/og-bg-wide-en.png",
+      classic: {
+        ja: "/og-bg-wide-ja.png",
+        en: "/og-bg-wide-en.png",
+      },
+      "2026": {
+        ja: "/og-bg-wide-2026-ja.png",
+        en: "/og-bg-wide-2026-en.png",
+      },
     },
   },
   tall: {
@@ -40,11 +46,36 @@ const LAYOUTS = {
     left: 29,
     top: 68,
     bg: {
-      ja: "/og-bg-tall-ja.png",
-      en: "/og-bg-tall-en.png",
+      classic: {
+        ja: "/og-bg-tall-ja.png",
+        en: "/og-bg-tall-en.png",
+      },
+      "2026": {
+        ja: "/og-bg-tall-2026-ja.png",
+        en: "/og-bg-tall-2026-en.png",
+      },
     },
   },
 };
+
+export function resolvePageRoute(pathname) {
+  switch (pathname) {
+    case "/":
+    case "/index.html":
+      return { lang: "ja", theme: "classic", pagePath: "/" };
+    case "/en":
+    case "/en.html":
+      return { lang: "en", theme: "classic", pagePath: "/en" };
+    case "/2026":
+    case "/2026.html":
+      return { lang: "ja", theme: "2026", pagePath: "/2026" };
+    case "/2026-en":
+    case "/2026-en.html":
+      return { lang: "en", theme: "2026", pagePath: "/2026-en" };
+    default:
+      return null;
+  }
+}
 
 const CODE_RE = /^[a-z0-9]{2,10}:[a-zA-Z0-9★†☆\-]+:[a-z]{2,5}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -120,8 +151,12 @@ function applySecurityHeaders(headers) {
   headers.set("Content-Security-Policy", CSP_VALUE);
 }
 
-async function fallbackOgImage(env, origin, lang, reason) {
-  const candidates = lang === "en" ? ["/og-image-en.png", "/og-image.png"] : ["/og-image-ja.png", "/og-image.png"];
+async function fallbackOgImage(env, origin, lang, theme, reason) {
+  const candidates = [];
+  if (theme === "2026") {
+    candidates.push(lang === "en" ? "/og-image-2026-en.png" : "/og-image-2026-ja.png");
+  }
+  candidates.push(lang === "en" ? "/og-image-en.png" : "/og-image-ja.png", "/og-image.png");
   for (const path of candidates) {
     try {
       const res = await env.ASSETS.fetch(new Request(new URL(path, origin)));
@@ -238,6 +273,7 @@ async function fetchImageBuffer(imageUrl) {
 async function handleOgImage(request, env, ctx) {
   const url = new URL(request.url);
   const lang = url.searchParams.get("lang") === "en" ? "en" : "ja";
+  const theme = url.searchParams.get("theme") === "2026" ? "2026" : "classic";
   const layoutParam = url.searchParams.get("layout");
   const layoutName =
     layoutParam === "wide" || layoutParam === "tall"
@@ -249,13 +285,14 @@ async function handleOgImage(request, env, ctx) {
   const codes = parseCardCodes(rawCodes);
 
   if (codes.length === 0) {
-    return fallbackOgImage(env, url.origin, lang, "no-codes");
+    return fallbackOgImage(env, url.origin, lang, theme, "no-codes");
   }
   if (!env.IMAGES) {
-    return fallbackOgImage(env, url.origin, lang, "no-images-binding");
+    return fallbackOgImage(env, url.origin, lang, theme, "no-images-binding");
   }
 
   const normalizedKeyUrl = new URL("/api/og", url.origin);
+  normalizedKeyUrl.searchParams.set("theme", theme);
   normalizedKeyUrl.searchParams.set("lang", lang);
   normalizedKeyUrl.searchParams.set("layout", layoutName);
   normalizedKeyUrl.searchParams.set("c", codes.join(","));
@@ -271,25 +308,25 @@ async function handleOgImage(request, env, ctx) {
   }
 
   try {
-    const bgPath = layout.bg[lang];
+    const bgPath = layout.bg[theme][lang];
     const [bgResp, imageUrls] = await Promise.all([
       env.ASSETS.fetch(new Request(new URL(bgPath, url.origin))),
       resolveCardImageUrls(codes),
     ]);
 
     if (!bgResp.ok) {
-      return fallbackOgImage(env, url.origin, lang, "bg-" + bgResp.status);
+      return fallbackOgImage(env, url.origin, lang, theme, "bg-" + bgResp.status);
     }
 
     const validUrls = imageUrls.filter(Boolean);
     if (validUrls.length === 0) {
-      return fallbackOgImage(env, url.origin, lang, "no-urls");
+      return fallbackOgImage(env, url.origin, lang, theme, "no-urls");
     }
 
     const cardBuffers = await Promise.all(imageUrls.map((u) => fetchImageBuffer(u)));
     const loadedCount = cardBuffers.filter(Boolean).length;
     if (loadedCount === 0) {
-      return fallbackOgImage(env, url.origin, lang, "no-buffers");
+      return fallbackOgImage(env, url.origin, lang, theme, "no-buffers");
     }
 
     const bgBytes = await bgResp.arrayBuffer();
@@ -321,6 +358,7 @@ async function handleOgImage(request, env, ctx) {
         env,
         url.origin,
         lang,
+        theme,
         "images-" + (renderedResp ? renderedResp.status : "empty")
       );
     }
@@ -332,6 +370,7 @@ async function handleOgImage(request, env, ctx) {
         "Cache-Control": "public, max-age=31536000, immutable",
         "X-Content-Type-Options": "nosniff",
         "X-OG-Layout": layoutName,
+        "X-OG-Theme": theme,
       },
     });
 
@@ -345,7 +384,7 @@ async function handleOgImage(request, env, ctx) {
     return out;
   } catch (err) {
     console.error("[og] generation failed:", err);
-    return fallbackOgImage(env, url.origin, lang, "error");
+    return fallbackOgImage(env, url.origin, lang, theme, "error");
   }
 }
 
@@ -397,27 +436,22 @@ export default {
 
     const contentType = assetResponse.headers.get("content-type") || "";
     const isHtml = contentType.includes("text/html");
-    const isPageRoute =
-      url.pathname === "/" ||
-      url.pathname === "/index.html" ||
-      url.pathname === "/en" ||
-      url.pathname === "/en.html";
+    const route = resolvePageRoute(url.pathname);
 
     let response = new Response(assetResponse.body, assetResponse);
 
-    if (isHtml && isPageRoute && assetResponse.status === 200) {
+    if (isHtml && route && assetResponse.status === 200) {
       try {
         const rawCodes = url.searchParams.get("c") || url.searchParams.get("ids") || "";
         const codes = parseCardCodes(rawCodes);
         if (codes.length > 0) {
-          const lang = url.pathname.startsWith("/en") ? "en" : "ja";
           const layoutName = detectOgLayout(request.headers.get("user-agent"));
           const layout = LAYOUTS[layoutName];
           const canonicalOrigin = url.hostname === "9cards.so1ro.com" ? SITE_ORIGIN : url.origin;
           const encoded = encodeURIComponent(codes.join(","));
-          const ogImageUrl = `${canonicalOrigin}/api/og?lang=${lang}&layout=${layoutName}&c=${encoded}`;
-          const pagePath = lang === "en" ? "/en" : "/";
-          const ogPageUrl = `${canonicalOrigin}${pagePath}?c=${encoded}`;
+          const themeQuery = route.theme === "2026" ? "theme=2026&" : "";
+          const ogImageUrl = `${canonicalOrigin}/api/og?${themeQuery}lang=${route.lang}&layout=${layoutName}&c=${encoded}`;
+          const ogPageUrl = `${canonicalOrigin}${route.pagePath}?c=${encoded}`;
           response = rewriteOgMeta(response, {
             ogImageUrl,
             ogPageUrl,

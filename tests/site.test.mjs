@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import worker, { parseCardCodes, buildBatchSearchQuery, detectOgLayout } from "../src/worker.js";
+import worker, { parseCardCodes, buildBatchSearchQuery, detectOgLayout, resolvePageRoute } from "../src/worker.js";
 
 const read = (p) => readFileSync(p, "utf8");
 
@@ -9,15 +9,23 @@ test("既存URL維持: ルートに必須ファイルと日英・縦横テンプ
   for (const file of [
     "index.html",
     "en.html",
+    "2026.html",
+    "2026-en.html",
     "app.js",
     "style.css",
     "og-image.png",
     "og-image-ja.png",
     "og-image-en.png",
+    "og-image-2026-ja.png",
+    "og-image-2026-en.png",
     "og-bg-wide-ja.png",
     "og-bg-wide-en.png",
     "og-bg-tall-ja.png",
     "og-bg-tall-en.png",
+    "og-bg-wide-2026-ja.png",
+    "og-bg-wide-2026-en.png",
+    "og-bg-tall-2026-ja.png",
+    "og-bg-tall-2026-en.png",
     "analytics.js",
     "robots.txt",
     "sitemap.xml",
@@ -80,6 +88,8 @@ test("robots.txt と sitemap.xml の整合性", () => {
   const sitemap = read("sitemap.xml");
   assert.match(sitemap, /<loc>https:\/\/9cards\.so1ro\.com\/<\/loc>/);
   assert.match(sitemap, /<loc>https:\/\/9cards\.so1ro\.com\/en<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/9cards\.so1ro\.com\/2026<\/loc>/);
+  assert.match(sitemap, /<loc>https:\/\/9cards\.so1ro\.com\/2026-en<\/loc>/);
   assert.doesNotMatch(sitemap, /<priority>/);
   assert.doesNotMatch(sitemap, /<changefreq>/);
 });
@@ -93,6 +103,8 @@ test("wrangler.jsonc と _headers と .assetsignore の整合性", () => {
   assert.ok(Array.isArray(wrangler.assets.run_worker_first));
   assert.ok(wrangler.assets.run_worker_first.includes("/"));
   assert.ok(wrangler.assets.run_worker_first.includes("/en"));
+  assert.ok(wrangler.assets.run_worker_first.includes("/2026"));
+  assert.ok(wrangler.assets.run_worker_first.includes("/2026-en"));
   assert.ok(wrangler.assets.run_worker_first.includes("/api/*"));
   assert.equal(wrangler.images.binding, "IMAGES");
   assert.equal(wrangler.routes[0].pattern, "9cards.so1ro.com");
@@ -167,4 +179,42 @@ test("上限到達・Images例外時もエラーにならず 200 OK の日英静
   );
   assert.equal(resEn.status, 200);
   assert.equal(await resEn.text(), "EN_PNG");
+});
+
+test("2026年版: ルート判定・SEOメタ・専用storageKey・専用フォールバックが正しい", async () => {
+  assert.deepEqual(resolvePageRoute("/2026"), { lang: "ja", theme: "2026", pagePath: "/2026" });
+  assert.deepEqual(resolvePageRoute("/2026-en"), { lang: "en", theme: "2026", pagePath: "/2026-en" });
+
+  const ja = read("2026.html");
+  assert.match(ja, /<link rel="canonical" href="https:\/\/9cards\.so1ro\.com\/2026">/);
+  assert.match(ja, /<meta property="og:image" content="https:\/\/9cards\.so1ro\.com\/og-image-2026-ja\.png">/);
+  assert.match(ja, /storageKey:\s*"my9cards_2026_ids"/);
+  assert.match(ja, /id="yearFilterCheck"/);
+
+  const en = read("2026-en.html");
+  assert.match(en, /<link rel="canonical" href="https:\/\/9cards\.so1ro\.com\/2026-en">/);
+  assert.match(en, /<meta property="og:image" content="https:\/\/9cards\.so1ro\.com\/og-image-2026-en\.png">/);
+  assert.match(en, /storageKey:\s*"my9cards_2026_ids"/);
+
+  const fakeAssets = {
+    async fetch(req) {
+      const p = new URL(req.url).pathname;
+      if (p === "/og-image-2026-ja.png") return new Response("JA_2026", { status: 200, headers: { "Content-Type": "image/png" } });
+      if (p === "/og-image-2026-en.png") return new Response("EN_2026", { status: 200, headers: { "Content-Type": "image/png" } });
+      return new Response("OTHER", { status: 404 });
+    },
+  };
+  const r2026Ja = await worker.fetch(
+    new Request("https://9cards.so1ro.com/api/og?theme=2026&lang=ja&c=lea:161:en"),
+    { ASSETS: fakeAssets }
+  );
+  assert.equal(r2026Ja.status, 200);
+  assert.equal(await r2026Ja.text(), "JA_2026");
+
+  const r2026En = await worker.fetch(
+    new Request("https://9cards.so1ro.com/api/og?theme=2026&lang=en&c=lea:161:en"),
+    { ASSETS: fakeAssets }
+  );
+  assert.equal(r2026En.status, 200);
+  assert.equal(await r2026En.text(), "EN_2026");
 });

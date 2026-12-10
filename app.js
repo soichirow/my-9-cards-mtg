@@ -58,13 +58,18 @@
     langFilterLabel: "日本語・英語以外のカードも表示"
   };
 
-  var T = (typeof window.SITE_LANG === "object") ? window.SITE_LANG : defaultLang;
+  var CONFIG = (typeof window.SITE_CONFIG === "object" && window.SITE_CONFIG) ? window.SITE_CONFIG : {};
+  var THEME_NAME = CONFIG.theme || "classic";
+  var DOWNLOAD_FILENAME = CONFIG.downloadFilename || "my-9-cards.png";
+  var RELEASE_YEAR = CONFIG.releaseYear || "";
+
+  var T = Object.assign({}, defaultLang, (typeof window.SITE_LANG === "object" && window.SITE_LANG) ? window.SITE_LANG : {});
 
   // ── Analytics (GA4) ──
   function track(eventName, params) {
     if (typeof window.trackEvent !== "function") return;
     var lang = (document.documentElement.lang === "en") ? "en" : "ja";
-    var payload = Object.assign({ lang: lang }, params || {});
+    var payload = Object.assign({ lang: lang, theme: THEME_NAME }, params || {});
     window.trackEvent(eventName, payload);
   }
 
@@ -83,7 +88,8 @@
       card_count: cards.length
     });
     if (!GAS_ENDPOINT) return;
-    var lang = (document.documentElement.lang === "en") ? "en" : "ja";
+    var baseLang = (document.documentElement.lang === "en") ? "en" : "ja";
+    var lang = (THEME_NAME && THEME_NAME !== "classic") ? (baseLang + "-" + THEME_NAME) : baseLang;
     var url = buildShareUrl();
     var key = platform + "|" + lang + "|" + cards.join(",");
     var now = Date.now();
@@ -126,6 +132,7 @@
   var searchInput = document.getElementById("searchInput");
   var searchBtn = document.getElementById("searchBtn");
   var allLangCheck = document.getElementById("allLangCheck");
+  var yearFilterCheck = document.getElementById("yearFilterCheck");
   var statusEl = document.getElementById("status");
   var resultsEl = document.getElementById("results");
 
@@ -181,7 +188,7 @@
     return url.toString();
   }
 
-  var STORAGE_KEY = "my9cards_ids";
+  var STORAGE_KEY = CONFIG.storageKey || "my9cards_ids";
 
   function updateUrl() {
     history.replaceState(null, "", buildShareUrl());
@@ -727,8 +734,17 @@
     currentShownCards = 0;
 
     try {
-      track("search_cards", { include_all_langs: Boolean(allLangCheck.checked) });
-      var fullQuery = allLangCheck.checked ? query : "(lang:ja OR lang:en) " + query;
+      var filterYear = Boolean(yearFilterCheck && yearFilterCheck.checked && RELEASE_YEAR);
+      track("search_cards", { include_all_langs: Boolean(allLangCheck.checked), release_year_only: filterYear });
+      var queryParts = [];
+      if (!allLangCheck.checked) {
+        queryParts.push("(lang:ja OR lang:en)");
+      }
+      if (filterYear) {
+        queryParts.push("year=" + RELEASE_YEAR);
+      }
+      queryParts.push(query);
+      var fullQuery = queryParts.join(" ");
       var url = API_BASE + "/cards/search?q=" + encodeURIComponent(fullQuery) + "&include_multilingual=true";
       await fetchAndAppendResults(url, true);
     } catch (err) {
@@ -909,7 +925,7 @@
 
   function downloadCardBlob(blob) {
     var link = document.createElement("a");
-    link.download = "my-9-cards.png";
+    link.download = DOWNLOAD_FILENAME;
     link.href = URL.createObjectURL(blob);
     link.click();
     setTimeout(function () { URL.revokeObjectURL(link.href); }, 10000);
@@ -962,7 +978,7 @@
       // モバイル: Web Share API で 3×3 画像＋本文＋URL を一括共有
       if (isMobile && blob && navigator.canShare && typeof navigator.share === "function") {
         try {
-          var file = new File([blob], "my-9-cards.png", { type: "image/png" });
+          var file = new File([blob], DOWNLOAD_FILENAME, { type: "image/png" });
           if (navigator.canShare({ files: [file] })) {
             // iOS版アプリ等で text が落ちる場合の保険として本文をクリップボードへコピー
             try {
@@ -1159,7 +1175,7 @@
 
       if (isMobile && navigator.canShare) {
         try {
-          var file = new File([blob], "my-9-cards.png", { type: "image/png" });
+          var file = new File([blob], DOWNLOAD_FILENAME, { type: "image/png" });
           if (navigator.canShare({ files: [file] })) {
             await navigator.share({ files: [file] });
             shared = true;
