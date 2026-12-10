@@ -131,10 +131,15 @@ export function buildBatchSearchQuery(codes) {
 function extractCardImageUrl(card) {
   if (!card) return null;
   if (card.image_uris) {
-    return card.image_uris.normal || card.image_uris.small || null;
+    return card.image_uris.border_crop || card.image_uris.normal || card.image_uris.small || null;
   }
   if (card.card_faces && card.card_faces[0] && card.card_faces[0].image_uris) {
-    return card.card_faces[0].image_uris.normal || card.card_faces[0].image_uris.small || null;
+    return (
+      card.card_faces[0].image_uris.border_crop ||
+      card.card_faces[0].image_uris.normal ||
+      card.card_faces[0].image_uris.small ||
+      null
+    );
   }
   return null;
 }
@@ -292,6 +297,7 @@ async function handleOgImage(request, env, ctx) {
   }
 
   const normalizedKeyUrl = new URL("/api/og", url.origin);
+  normalizedKeyUrl.searchParams.set("v", "2");
   normalizedKeyUrl.searchParams.set("theme", theme);
   normalizedKeyUrl.searchParams.set("lang", lang);
   normalizedKeyUrl.searchParams.set("layout", layoutName);

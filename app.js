@@ -39,6 +39,8 @@
     restoringFrom: function (src) { return src + "からカードを復元中..."; },
     restoredPartial: function (ok, fail) { return ok + "枚を復元（" + fail + "枚は取得できませんでした）"; },
     restoredAll: function (n) { return n + "枚を復元しました"; },
+    restoredFromCache: function (n) { return "前回の作業（" + n + "枚）を復元しました"; },
+    restoreMyDraft: "前回の自分の9枚に戻る",
     restoreError: function (msg) { return "復元通信エラー: " + msg; },
     linkCopied: "リンクをコピーしました！",
     copyFailed: "コピーに失敗しました。URLを手動でコピーしてください。",
@@ -51,8 +53,17 @@
     imageSavedForPost: "画像を保存しました！投稿欄に添付してシェアしてください",
     openPostComposer: "投稿画面を開く",
     imageSaved: "画像を保存しました！",
+    imageCopied: "画像をコピーしました！",
+    imageCopyFailed: "画像のコピーに対応していない環境です。保存ボタンをお使いください。",
     imageError: function (msg) { return "画像の生成に失敗しました: " + msg; },
     saveAsImage: "画像で保存",
+    previewTitle: "画像プレビュー・保存",
+    layoutTall: "縦長 3×3",
+    layoutWide: "横長 5+4",
+    downloadImage: "画像を保存",
+    copyImage: "画像をコピー",
+    previewGenerating: "画像を生成中...",
+    previewHint: "スマホは画像を長押ししても保存できます",
     searchError: function (msg) { return "検索エラー: " + msg; },
     selectedLabel: "選択済み",
     langFilterLabel: "日本語・英語以外のカードも表示"
@@ -141,9 +152,11 @@
   // ════════════════════════════════════════
 
   function getImageUrl(card) {
-    if (card.image_uris && card.image_uris.normal) return card.image_uris.normal;
+    if (card.image_uris) {
+      return card.image_uris.border_crop || card.image_uris.normal || null;
+    }
     if (card.card_faces && card.card_faces[0] && card.card_faces[0].image_uris) {
-      return card.card_faces[0].image_uris.normal;
+      return card.card_faces[0].image_uris.border_crop || card.card_faces[0].image_uris.normal || null;
     }
     return null;
   }
@@ -189,19 +202,107 @@
   }
 
   var STORAGE_KEY = CONFIG.storageKey || "my9cards_ids";
+  var CACHE_KEY = STORAGE_KEY + "_cache_v1";
+  var PREFS_KEY = STORAGE_KEY + "_prefs_v1";
+  var hasInitialized = false;
 
-  function updateUrl() {
-    history.replaceState(null, "", buildShareUrl());
-    // 共有URL閲覧中はlocalStorageを上書きしない
-    if (isViewingShared) return;
+  function serializeCardForCache(card) {
+    if (!card) return null;
+    var cached = {
+      id: card.id || "",
+      set: card.set || "",
+      set_name: card.set_name || "",
+      collector_number: card.collector_number || "",
+      lang: card.lang || "",
+      name: card.name || "",
+      printed_name: card.printed_name || "",
+      type_line: card.type_line || "",
+      prints_search_uri: card.prints_search_uri || ""
+    };
+    if (card.image_uris) {
+      cached.image_uris = {
+        border_crop: card.image_uris.border_crop || "",
+        normal: card.image_uris.normal || "",
+        small: card.image_uris.small || ""
+      };
+    }
+    if (card.card_faces && card.card_faces[0]) {
+      cached.card_faces = [{
+        printed_name: card.card_faces[0].printed_name || "",
+        image_uris: card.card_faces[0].image_uris ? {
+          border_crop: card.card_faces[0].image_uris.border_crop || "",
+          normal: card.card_faces[0].image_uris.normal || "",
+          small: card.card_faces[0].image_uris.small || ""
+        } : undefined
+      }];
+    }
+    return cached;
+  }
+
+  function loadCachedSelection() {
+    try {
+      var raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed) || parsed.length !== MAX_CARDS) return null;
+      var hasAny = parsed.some(function (c) { return c && c.set && c.collector_number; });
+      return hasAny ? parsed : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function hasSavedDraft() {
+    if (loadCachedSelection()) return true;
+    try {
+      return Boolean(localStorage.getItem(STORAGE_KEY));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function saveDraftToStorage() {
+    if (!hasInitialized || isViewingShared) return;
     var codes = selected.filter(Boolean).map(encodeCard);
     try {
       if (codes.length > 0) {
         localStorage.setItem(STORAGE_KEY, codes.join(","));
+        localStorage.setItem(CACHE_KEY, JSON.stringify(selected.map(serializeCardForCache)));
       } else {
         localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(CACHE_KEY);
       }
     } catch (e) { /* storage unavailable */ }
+  }
+
+  function clearDraftStorage() {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(CACHE_KEY);
+    } catch (e) { /* storage unavailable */ }
+  }
+
+  function loadPrefs() {
+    try {
+      var raw = localStorage.getItem(PREFS_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function savePrefs(patch) {
+    try {
+      var next = Object.assign(loadPrefs(), patch || {});
+      localStorage.setItem(PREFS_KEY, JSON.stringify(next));
+    } catch (e) { /* storage unavailable */ }
+  }
+
+  function updateUrl() {
+    if (hasInitialized) {
+      history.replaceState(null, "", buildShareUrl());
+    }
+    saveDraftToStorage();
   }
 
   // ════════════════════════════════════════
@@ -426,6 +527,7 @@
         var temp = selected[dragSourceIndex];
         selected[dragSourceIndex] = selected[index];
         selected[index] = temp;
+        isViewingShared = false;
         didDrag = true;
         renderGrid();
       }
@@ -509,6 +611,7 @@
           var temp = selected[touchSourceIndex];
           selected[touchSourceIndex] = selected[targetIndex];
           selected[targetIndex] = temp;
+          isViewingShared = false;
           renderGrid();
         }
       }
@@ -527,6 +630,7 @@
     var prevCount = filledCount();
     var slotIndex = activeSlotIndex;
     selected[activeSlotIndex] = card;
+    isViewingShared = false;
     closeModal();
     renderGrid();
     var nextCount = filledCount();
@@ -544,6 +648,7 @@
   function removeCard(index) {
     if (index < 0 || index >= MAX_CARDS) return;
     selected[index] = null;
+    isViewingShared = false;
     // Compact: shift cards left to fill gaps
     var cards = selected.filter(Boolean);
     selected = new Array(MAX_CARDS).fill(null);
@@ -555,7 +660,7 @@
     if (filledCount() > 0 && !confirm(T.confirmNew)) return;
     selected = new Array(MAX_CARDS).fill(null);
     isViewingShared = false;
-    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* */ }
+    clearDraftStorage();
     renderGrid();
     warnEl.textContent = "";
     restoreStatusEl.textContent = "";
@@ -566,7 +671,7 @@
     if (!confirm(T.confirmClear)) return;
     selected = new Array(MAX_CARDS).fill(null);
     isViewingShared = false;
-    try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* */ }
+    clearDraftStorage();
     renderGrid();
     track("reset_cards", { action: "clear" });
   }
@@ -822,24 +927,48 @@
     return API_BASE + "/cards/" + encodeURIComponent(code);
   }
 
-  async function restoreCards() {
-    var params = new URLSearchParams(initialSearch);
-    // 新形式 ?c= 優先、旧形式 ?ids= にも対応
-    var codesParam = params.get("c") || params.get("ids");
-    var source = T.sourceLink;
+  function appendRestoreDraftButton() {
+    if (!isViewingShared || !hasSavedDraft()) return;
+    restoreStatusEl.appendChild(document.createTextNode(" "));
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "restore-draft-btn";
+    btn.textContent = T.restoreMyDraft;
+    btn.addEventListener("click", function () {
+      isViewingShared = false;
+      initialSearch = "";
+      restoreFromLocalDraft();
+    });
+    restoreStatusEl.appendChild(btn);
+  }
 
-    if (codesParam) {
-      isViewingShared = true;
-    } else {
-      try {
-        codesParam = localStorage.getItem(STORAGE_KEY);
-        source = T.sourceLocal;
-      } catch (e) { /* storage unavailable */ }
+  async function restoreFromLocalDraft() {
+    var cachedCards = loadCachedSelection();
+    if (cachedCards) {
+      selected = cachedCards.slice(0, MAX_CARDS);
+      hasInitialized = true;
+      renderGrid();
+      setRestoreStatus(T.restoredFromCache(filledCount()));
+      return;
     }
-    if (!codesParam) return;
 
+    var savedCodes = null;
+    try { savedCodes = localStorage.getItem(STORAGE_KEY); } catch (e) { /* */ }
+    if (!savedCodes) {
+      hasInitialized = true;
+      renderGrid();
+      return;
+    }
+    await restoreByCodes(savedCodes, T.sourceLocal);
+  }
+
+  async function restoreByCodes(codesParam, source) {
     var codes = codesParam.split(",").map(function (s) { return s.trim(); }).filter(Boolean).slice(0, MAX_CARDS);
-    if (codes.length === 0) return;
+    if (codes.length === 0) {
+      hasInitialized = true;
+      renderGrid();
+      return;
+    }
 
     setRestoreStatus(T.restoringFrom(source));
 
@@ -851,6 +980,7 @@
       });
       var results = await Promise.all(promises);
 
+      selected = new Array(MAX_CARDS).fill(null);
       var notFound = 0;
       results.forEach(function (card, i) {
         if (card) {
@@ -860,6 +990,7 @@
         }
       });
 
+      hasInitialized = true;
       renderGrid();
 
       var restored = filledCount();
@@ -871,9 +1002,38 @@
       } else {
         setRestoreStatus(T.restoredAll(restored));
       }
+      appendRestoreDraftButton();
     } catch (err) {
+      hasInitialized = true;
       setRestoreStatus(T.restoreError(err.message), true);
+      appendRestoreDraftButton();
     }
+  }
+
+  async function restoreCards() {
+    // 保存済みプリファレンス復元
+    var prefs = loadPrefs();
+    if (prefs.imageLayout === "wide" || prefs.imageLayout === "tall") {
+      currentImageLayout = prefs.imageLayout;
+    }
+    if (yearFilterCheck && typeof prefs.yearFilter === "boolean") {
+      yearFilterCheck.checked = prefs.yearFilter;
+    }
+    if (allLangCheck && typeof prefs.allLang === "boolean") {
+      allLangCheck.checked = prefs.allLang;
+    }
+
+    var params = new URLSearchParams(initialSearch);
+    // 新形式 ?c= 優先、旧形式 ?ids= にも対応
+    var codesParam = params.get("c") || params.get("ids");
+
+    if (codesParam) {
+      isViewingShared = true;
+      await restoreByCodes(codesParam, T.sourceLink);
+      return;
+    }
+
+    await restoreFromLocalDraft();
   }
 
   // ════════════════════════════════════════
@@ -903,29 +1063,156 @@
     }
   }
 
-  var cachedBlobKey = "";
-  var cachedBlob = null;
+  var IMAGE_LAYOUTS = {
+    tall: {
+      width: 960,
+      height: 1380,
+      cols: 3,
+      cardW: 290,
+      cardH: 404,
+      gapX: 16,
+      gapY: 16,
+      left: 29,
+      top: 68,
+      radius: 10
+    },
+    wide: {
+      width: 1200,
+      height: 630,
+      cols: 5,
+      cardW: 212,
+      cardH: 295,
+      gapX: 14,
+      gapY: 14,
+      left: 42,
+      top: 13,
+      radius: 8
+    }
+  };
+
+  var currentImageLayout = "tall";
+  var cachedBlobs = {};
+  var previewObjectUrl = null;
+  var previewRenderToken = 0;
 
   function getSelectionKey() {
     return selected.map(function (c) { return c ? encodeCard(c) : ""; }).join(",");
   }
 
-  async function getCardBlobCached() {
-    var key = getSelectionKey();
-    if (cachedBlob && cachedBlobKey === key) {
-      return cachedBlob;
+  function getBgImagePath(layoutName) {
+    var lang = (document.documentElement.lang === "en") ? "en" : "ja";
+    var themePart = (THEME_NAME && THEME_NAME !== "classic") ? ("-" + THEME_NAME) : "";
+    return "og-bg-" + layoutName + themePart + "-" + lang + ".png";
+  }
+
+  function getDownloadFilename(layoutName) {
+    var base = DOWNLOAD_FILENAME.replace(/\.png$/i, "");
+    return base + "-" + layoutName + ".png";
+  }
+
+  function loadSameOriginImage(src) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { resolve(null); };
+      img.src = src;
+    });
+  }
+
+  function loadImage(url) {
+    // wsrv.nl 画像プロキシ経由でCORSを回避
+    var proxyUrl = "https://wsrv.nl/?url=" + encodeURIComponent(url);
+    return new Promise(function (resolve) {
+      var img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = function () { resolve(img); };
+      img.onerror = function () {
+        console.error("Image load failed:", proxyUrl);
+        resolve(null);
+      };
+      img.src = proxyUrl;
+    });
+  }
+
+  // 共通: 指定レイアウト（tall / wide）のカード画像を生成して Blob を返す
+  async function generateCardBlob(layoutName) {
+    var layoutKey = (layoutName === "wide") ? "wide" : "tall";
+    var cfg = IMAGE_LAYOUTS[layoutKey];
+
+    var canvas = document.createElement("canvas");
+    canvas.width = cfg.width;
+    canvas.height = cfg.height;
+    var ctx = canvas.getContext("2d");
+
+    var bgPromise = loadSameOriginImage(getBgImagePath(layoutKey));
+    var imagePromises = selected.map(function (card) {
+      if (!card) return Promise.resolve(null);
+      var url = getImageUrl(card);
+      if (!url) return Promise.resolve(null);
+      return loadImage(url);
+    });
+
+    var allLoaded = await Promise.all([bgPromise].concat(imagePromises));
+    var bgImg = allLoaded[0];
+    var images = allLoaded.slice(1);
+
+    if (bgImg) {
+      ctx.drawImage(bgImg, 0, 0, cfg.width, cfg.height);
+    } else {
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, 0, cfg.width, cfg.height);
     }
-    var blob = await generateCardBlob();
+
+    for (var i = 0; i < MAX_CARDS; i++) {
+      if (!images[i]) continue;
+      var col = i % cfg.cols;
+      var row = Math.floor(i / cfg.cols);
+      var x = cfg.left + col * (cfg.cardW + cfg.gapX);
+      var y = cfg.top + row * (cfg.cardH + cfg.gapY);
+      var r = cfg.radius;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + cfg.cardW - r, y);
+      ctx.quadraticCurveTo(x + cfg.cardW, y, x + cfg.cardW, y + r);
+      ctx.lineTo(x + cfg.cardW, y + cfg.cardH - r);
+      ctx.quadraticCurveTo(x + cfg.cardW, y + cfg.cardH, x + cfg.cardW - r, y + cfg.cardH);
+      ctx.lineTo(x + r, y + cfg.cardH);
+      ctx.quadraticCurveTo(x, y + cfg.cardH, x, y + cfg.cardH - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(images[i], x, y, cfg.cardW, cfg.cardH);
+      ctx.restore();
+    }
+
+    return new Promise(function (resolve) {
+      canvas.toBlob(function (b) { resolve(b); }, "image/png");
+    });
+  }
+
+  async function getCardBlobCached(layoutName) {
+    var layoutKey = (layoutName === "wide") ? "wide" : "tall";
+    var cacheKey = getSelectionKey() + "|" + layoutKey;
+    if (cachedBlobs[cacheKey]) {
+      return cachedBlobs[cacheKey];
+    }
+    var blob = await generateCardBlob(layoutKey);
     if (blob) {
-      cachedBlobKey = key;
-      cachedBlob = blob;
+      // 古い選択キーのエントリが増えすぎないように整理
+      if (Object.keys(cachedBlobs).length > 4) {
+        cachedBlobs = {};
+      }
+      cachedBlobs[cacheKey] = blob;
     }
     return blob;
   }
 
-  function downloadCardBlob(blob) {
+  function downloadCardBlob(blob, layoutName) {
     var link = document.createElement("a");
-    link.download = DOWNLOAD_FILENAME;
+    link.download = getDownloadFilename(layoutName || currentImageLayout);
     link.href = URL.createObjectURL(blob);
     link.click();
     setTimeout(function () { URL.revokeObjectURL(link.href); }, 10000);
@@ -972,15 +1259,14 @@
     }
 
     try {
-      var blob = await getCardBlobCached();
+      var blob = await getCardBlobCached(currentImageLayout);
       var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
-      // モバイル: Web Share API で 3×3 画像＋本文＋URL を一括共有
+      // モバイル: Web Share API で画像＋本文＋URL を一括共有
       if (isMobile && blob && navigator.canShare && typeof navigator.share === "function") {
         try {
-          var file = new File([blob], DOWNLOAD_FILENAME, { type: "image/png" });
+          var file = new File([blob], getDownloadFilename(currentImageLayout), { type: "image/png" });
           if (navigator.canShare({ files: [file] })) {
-            // iOS版アプリ等で text が落ちる場合の保険として本文をクリップボードへコピー
             try {
               if (navigator.clipboard && navigator.clipboard.writeText) {
                 await navigator.clipboard.writeText(text);
@@ -995,7 +1281,6 @@
           if (e && e.name === "AbortError") {
             return;
           }
-          // 共有シート非対応・失敗時は下の投稿画面オープンへフォールバック
         }
       }
 
@@ -1005,7 +1290,7 @@
       if (blob) {
         copiedImage = await tryCopyImageBlob(blob);
         if (!copiedImage) {
-          downloadCardBlob(blob);
+          downloadCardBlob(blob, currentImageLayout);
           savedImage = true;
         }
       }
@@ -1051,153 +1336,187 @@
   }
 
   // ════════════════════════════════════════
-  //  Save as Image
+  //  Image Preview & Save Modal (Tall 3x3 / Wide 5+4)
   // ════════════════════════════════════════
 
-  function loadImage(url) {
-    // wsrv.nl 画像プロキシ経由でCORSを回避
-    var proxyUrl = "https://wsrv.nl/?url=" + encodeURIComponent(url);
-    return new Promise(function (resolve) {
-      var img = new Image();
-      img.crossOrigin = "anonymous";
-      img.onload = function () { resolve(img); };
-      img.onerror = function () {
-        console.error("Image load failed:", proxyUrl);
-        resolve(null);
-      };
-      img.src = proxyUrl;
+  var previewModalEl = null;
+  var previewImgEl = null;
+  var previewStatusEl = null;
+  var previewLoadingEl = null;
+  var previewDownloadBtn = null;
+  var previewCopyBtn = null;
+  var previewTabTall = null;
+  var previewTabWide = null;
+
+  function ensurePreviewModal() {
+    if (previewModalEl) return;
+
+    var overlay = document.createElement("div");
+    overlay.className = "modal-overlay preview-modal-overlay";
+    overlay.id = "previewModalOverlay";
+    overlay.innerHTML =
+      '<div class="modal preview-modal">' +
+        '<div class="modal-header">' +
+          '<span class="modal-title">' + T.previewTitle + '</span>' +
+          '<button class="modal-close" id="previewModalClose" aria-label="Close">&times;</button>' +
+        '</div>' +
+        '<div class="preview-tabs" role="tablist">' +
+          '<button type="button" class="preview-tab active" data-layout="tall" role="tab" aria-selected="true">' + T.layoutTall + '</button>' +
+          '<button type="button" class="preview-tab" data-layout="wide" role="tab" aria-selected="false">' + T.layoutWide + '</button>' +
+        '</div>' +
+        '<div class="preview-stage">' +
+          '<div class="preview-loading" id="previewLoading"><span class="spinner"></span>' + T.previewGenerating + '</div>' +
+          '<img class="preview-img" id="previewImg" alt="" hidden>' +
+        '</div>' +
+        '<div class="preview-status" id="previewStatus"></div>' +
+        '<div class="preview-actions">' +
+          '<button type="button" class="btn-action btn-save" id="previewDownloadBtn" disabled>' + T.downloadImage + '</button>' +
+          '<button type="button" class="btn-action btn-copy" id="previewCopyBtn" disabled>' + T.copyImage + '</button>' +
+        '</div>' +
+        '<p class="preview-hint">' + T.previewHint + '</p>' +
+      '</div>';
+
+    document.body.appendChild(overlay);
+
+    previewModalEl = overlay;
+    previewImgEl = overlay.querySelector("#previewImg");
+    previewStatusEl = overlay.querySelector("#previewStatus");
+    previewLoadingEl = overlay.querySelector("#previewLoading");
+    previewDownloadBtn = overlay.querySelector("#previewDownloadBtn");
+    previewCopyBtn = overlay.querySelector("#previewCopyBtn");
+    previewTabTall = overlay.querySelector('[data-layout="tall"]');
+    previewTabWide = overlay.querySelector('[data-layout="wide"]');
+
+    overlay.querySelector("#previewModalClose").addEventListener("click", closePreviewModal);
+    overlay.addEventListener("click", function (e) {
+      if (e.target === overlay) closePreviewModal();
+    });
+
+    previewTabTall.addEventListener("click", function () { switchPreviewLayout("tall"); });
+    previewTabWide.addEventListener("click", function () { switchPreviewLayout("wide"); });
+
+    previewDownloadBtn.addEventListener("click", async function () {
+      await executeDownloadOrShare(currentImageLayout);
+    });
+
+    previewCopyBtn.addEventListener("click", async function () {
+      previewCopyBtn.disabled = true;
+      try {
+        var blob = await getCardBlobCached(currentImageLayout);
+        var ok = await tryCopyImageBlob(blob);
+        previewStatusEl.textContent = ok ? T.imageCopied : T.imageCopyFailed;
+        previewStatusEl.className = "preview-status" + (ok ? "" : " error");
+        if (ok) {
+          logShare("image_copy_" + currentImageLayout);
+        }
+      } finally {
+        previewCopyBtn.disabled = false;
+      }
     });
   }
 
-  // 共通: カード画像を生成して Blob を返す
-  async function generateCardBlob() {
-    var CARD_W = 200;
-    var CARD_H = 279;
-    var GAP = 8;
-    var COLS = 3;
-    var PADDING = 20;
-    var HEADER_H = 44;
-    var FOOTER_H = 12;
-
-    var gridW = COLS * CARD_W + (COLS - 1) * GAP;
-    var rows = 3;
-    var gridH = rows * CARD_H + (rows - 1) * GAP;
-
-    var canvasW = gridW + PADDING * 2;
-    var canvasH = HEADER_H + gridH + FOOTER_H + PADDING;
-
-    var canvas = document.createElement("canvas");
-    canvas.width = canvasW;
-    canvas.height = canvasH;
-    var ctx = canvas.getContext("2d");
-
-    // Background
-    ctx.fillStyle = "#f3f6fb";
-    ctx.fillRect(0, 0, canvasW, canvasH);
-
-    // Title
-    ctx.fillStyle = "#1e293b";
-    ctx.font = "bold 16px 'Noto Sans JP', sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(T.imageTitle, canvasW / 2, PADDING + 18);
-
-    // Load and draw card images
-    var imagePromises = selected.map(function (card, idx) {
-      if (!card) return Promise.resolve(null);
-      var url = getImageUrl(card);
-      if (!url) {
-        console.warn("Slot " + idx + ": no image URL", card.name);
-        return Promise.resolve(null);
-      }
-      console.log("Slot " + idx + ": loading", url);
-      return loadImage(url).then(function (img) {
-        console.log("Slot " + idx + ":", img ? "OK" : "FAILED");
-        return img;
-      });
-    });
-
-    var images = await Promise.all(imagePromises);
-    var loaded = images.filter(Boolean).length;
-    console.log("Images loaded: " + loaded + " / " + filledCount());
-
-    for (var i = 0; i < MAX_CARDS; i++) {
-      var col = i % COLS;
-      var row = Math.floor(i / COLS);
-      var x = PADDING + col * (CARD_W + GAP);
-      var y = HEADER_H + row * (CARD_H + GAP);
-
-      if (images[i]) {
-        // Round corners via clipping
-        var r = 8;
-        ctx.save();
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.lineTo(x + CARD_W - r, y);
-        ctx.quadraticCurveTo(x + CARD_W, y, x + CARD_W, y + r);
-        ctx.lineTo(x + CARD_W, y + CARD_H - r);
-        ctx.quadraticCurveTo(x + CARD_W, y + CARD_H, x + CARD_W - r, y + CARD_H);
-        ctx.lineTo(x + r, y + CARD_H);
-        ctx.quadraticCurveTo(x, y + CARD_H, x, y + CARD_H - r);
-        ctx.lineTo(x, y + r);
-        ctx.quadraticCurveTo(x, y, x + r, y);
-        ctx.closePath();
-        ctx.clip();
-        ctx.drawImage(images[i], x, y, CARD_W, CARD_H);
-        ctx.restore();
-      } else {
-        // Empty slot placeholder
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(x, y, CARD_W, CARD_H);
-        ctx.strokeStyle = "#cbd5e1";
-        ctx.lineWidth = 3;
-        ctx.setLineDash([10, 6]);
-        ctx.strokeRect(x + 1.5, y + 1.5, CARD_W - 3, CARD_H - 3);
-        ctx.setLineDash([]);
-      }
-    }
-
-    return new Promise(function (resolve) {
-      canvas.toBlob(function (b) { resolve(b); }, "image/png");
-    });
+  function closePreviewModal() {
+    if (!previewModalEl) return;
+    previewModalEl.classList.remove("open");
   }
 
-  async function saveAsImage() {
-    if (filledCount() === 0) return;
+  function updatePreviewTabUI() {
+    var isTall = currentImageLayout === "tall";
+    previewTabTall.classList.toggle("active", isTall);
+    previewTabTall.setAttribute("aria-selected", isTall ? "true" : "false");
+    previewTabWide.classList.toggle("active", !isTall);
+    previewTabWide.setAttribute("aria-selected", !isTall ? "true" : "false");
+  }
 
-    saveImgBtn.disabled = true;
-    saveImgBtn.textContent = T.generating;
+  async function renderPreviewForLayout(layoutName) {
+    var token = ++previewRenderToken;
+    currentImageLayout = (layoutName === "wide") ? "wide" : "tall";
+    updatePreviewTabUI();
+
+    previewStatusEl.textContent = "";
+    previewStatusEl.className = "preview-status";
+    previewLoadingEl.hidden = false;
+    previewImgEl.hidden = true;
+    previewDownloadBtn.disabled = true;
+    previewCopyBtn.disabled = true;
 
     try {
-      var blob = await getCardBlobCached();
+      var blob = await getCardBlobCached(currentImageLayout);
+      if (token !== previewRenderToken) return;
+      if (!blob) throw new Error("Blob generation failed");
 
+      if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+      }
+      previewObjectUrl = URL.createObjectURL(blob);
+      previewImgEl.src = previewObjectUrl;
+      previewImgEl.className = "preview-img layout-" + currentImageLayout;
+      previewImgEl.hidden = false;
+      previewLoadingEl.hidden = true;
+      previewDownloadBtn.disabled = false;
+      previewCopyBtn.disabled = false;
+    } catch (err) {
+      if (token !== previewRenderToken) return;
+      previewLoadingEl.hidden = true;
+      previewStatusEl.textContent = T.imageError(err.message);
+      previewStatusEl.className = "preview-status error";
+    }
+  }
+
+  function switchPreviewLayout(layoutName) {
+    if (currentImageLayout === layoutName && !previewImgEl.hidden) return;
+    savePrefs({ imageLayout: layoutName === "wide" ? "wide" : "tall" });
+    renderPreviewForLayout(layoutName);
+  }
+
+  async function executeDownloadOrShare(layoutName) {
+    if (filledCount() === 0) return;
+
+    previewDownloadBtn.disabled = true;
+    previewDownloadBtn.textContent = T.generating;
+
+    try {
+      var blob = await getCardBlobCached(layoutName);
       var isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
       var shared = false;
 
       if (isMobile && navigator.canShare) {
         try {
-          var file = new File([blob], DOWNLOAD_FILENAME, { type: "image/png" });
+          var file = new File([blob], getDownloadFilename(layoutName), { type: "image/png" });
           if (navigator.canShare({ files: [file] })) {
             await navigator.share({ files: [file] });
             shared = true;
+            previewStatusEl.textContent = T.shared;
             warnEl.textContent = T.shared;
-            logShare("image_share");
+            logShare("image_share_" + layoutName);
           }
         } catch (e) {
-          // ユーザーキャンセルなど — ダウンロードにフォールバック
+          if (e && e.name === "AbortError") {
+            shared = true;
+          }
         }
       }
 
       if (!shared) {
-        downloadCardBlob(blob);
+        downloadCardBlob(blob, layoutName);
+        previewStatusEl.textContent = T.imageSaved;
         warnEl.textContent = T.imageSaved;
-        logShare("image_save");
+        logShare("image_save_" + layoutName);
       }
     } catch (err) {
-      warnEl.textContent = T.imageError(err.message);
+      previewStatusEl.textContent = T.imageError(err.message);
+      previewStatusEl.className = "preview-status error";
     } finally {
-      saveImgBtn.disabled = false;
-      saveImgBtn.textContent = T.saveAsImage;
+      previewDownloadBtn.disabled = false;
+      previewDownloadBtn.textContent = T.downloadImage;
     }
+  }
+
+  function saveAsImage() {
+    if (filledCount() === 0) return;
+    ensurePreviewModal();
+    previewModalEl.classList.add("open");
+    renderPreviewForLayout(currentImageLayout);
   }
 
   // ════════════════════════════════════════
@@ -1215,6 +1534,16 @@
   searchInput.addEventListener("keydown", function (e) {
     if (e.key === "Enter") doSearch();
   });
+  if (allLangCheck) {
+    allLangCheck.addEventListener("change", function () {
+      savePrefs({ allLang: Boolean(allLangCheck.checked) });
+    });
+  }
+  if (yearFilterCheck) {
+    yearFilterCheck.addEventListener("change", function () {
+      savePrefs({ yearFilter: Boolean(yearFilterCheck.checked) });
+    });
+  }
 
   // Actions
   newBtn.addEventListener("click", createNew);

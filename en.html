@@ -140,7 +140,7 @@
     <button class="btn-action btn-new" id="newBtn">New</button>
     <button class="btn-action btn-clear" id="clearBtn" disabled>Clear</button>
     <button class="btn-action btn-copy" id="copyBtn" disabled>Copy Link</button>
-    <button class="btn-action btn-save" id="saveImgBtn" disabled>Save as Image</button>
+    <button class="btn-action btn-save" id="saveImgBtn" disabled>Preview &amp; Save Image</button>
     <button class="btn-action btn-tweet" id="tweetBtn" disabled>Share on X</button>
     <button class="btn-action btn-bsky" id="bskyBtn" disabled>Share on Bluesky</button>
     <button class="btn-action btn-reddit" id="redditBtn" disabled>Share on Reddit</button>
@@ -248,6 +248,8 @@ window.SITE_LANG = {
   restoringFrom: function (src) { return "Restoring cards from " + src + "..."; },
   restoredPartial: function (ok, fail) { return "Restored " + ok + " cards (" + fail + " could not be loaded)"; },
   restoredAll: function (n) { return "Restored " + n + " cards"; },
+  restoredFromCache: function (n) { return "Restored " + n + " cards from your last session"; },
+  restoreMyDraft: "Back to my saved 9",
   restoreError: function (msg) { return "Restore error: " + msg; },
   linkCopied: "Link copied!",
   copyFailed: "Copy failed. Please copy the URL manually.",
@@ -260,8 +262,17 @@ window.SITE_LANG = {
   imageSavedForPost: "Image saved! Attach it in the post composer.",
   openPostComposer: "Open post composer",
   imageSaved: "Image saved!",
+  imageCopied: "Image copied!",
+  imageCopyFailed: "Image copy is not supported in this browser. Please use Save Image.",
   imageError: function (msg) { return "Failed to generate image: " + msg; },
-  saveAsImage: "Save as Image",
+  saveAsImage: "Preview & Save Image",
+  previewTitle: "Preview & Save Image",
+  layoutTall: "Portrait 3×3",
+  layoutWide: "Landscape 5+4",
+  downloadImage: "Save Image",
+  copyImage: "Copy Image",
+  previewGenerating: "Generating image...",
+  previewHint: "On mobile, you can also press and hold the image to save.",
   searchError: function (msg) { return "Search error: " + msg; },
   selectedLabel: "selected",
   langFilterLabel: "Show cards in other languages"
