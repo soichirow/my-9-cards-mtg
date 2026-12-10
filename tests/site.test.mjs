@@ -218,3 +218,12 @@ test("2026年版: ルート判定・SEOメタ・専用storageKey・専用フォ�
   assert.equal(r2026En.status, 200);
   assert.equal(await r2026En.text(), "EN_2026");
 });
+
+test("全4ページにペアロンへのフッターリンクとPR表記付きAmazonリンクがある", () => {
+  for (const file of ["index.html", "en.html", "2026.html", "2026-en.html"]) {
+    const html = read(file);
+    assert.match(html, /https:\/\/pearon\.so1ro\.com\//, `${file} missing Pearon link`);
+    assert.match(html, /rel="noopener sponsored"/, `${file} missing sponsored attribute on Amazon link`);
+    assert.match(html, /class="promo-section"/, `${file} missing promo section`);
+  }
+});

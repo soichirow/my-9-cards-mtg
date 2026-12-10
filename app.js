@@ -73,6 +73,11 @@
   var THEME_NAME = CONFIG.theme || "classic";
   var DOWNLOAD_FILENAME = CONFIG.downloadFilename || "my-9-cards.png";
   var RELEASE_YEAR = CONFIG.releaseYear || "";
+  var IS_EN_PAGE = document.documentElement.lang === "en";
+
+  function isAllowedDefaultLang(langCode) {
+    return IS_EN_PAGE ? langCode === "en" : (langCode === "ja" || langCode === "en");
+  }
 
   var T = Object.assign({}, defaultLang, (typeof window.SITE_LANG === "object" && window.SITE_LANG) ? window.SITE_LANG : {});
 
@@ -350,7 +355,7 @@
       var data = await resp.json();
       var versions = data.data || [];
       if (!allLangCheck.checked) {
-        versions = versions.filter(function (v) { return v.lang === "ja" || v.lang === "en"; });
+        versions = versions.filter(function (v) { return isAllowedDefaultLang(v.lang); });
       }
       setStatus(T.versionsCount(versions.length));
       renderResults(versions);
@@ -784,7 +789,7 @@
           versionsRow.innerHTML = "";
           var vers = (data && data.data) ? data.data : [];
           if (!allLangCheck.checked) {
-            vers = vers.filter(function (v) { return v.lang === "ja" || v.lang === "en"; });
+            vers = vers.filter(function (v) { return isAllowedDefaultLang(v.lang); });
           }
           if (vers.length === 0) {
             versionsRow.innerHTML = '<div class="ver-loading">' + T.verNone + '</div>';
@@ -843,7 +848,7 @@
       track("search_cards", { include_all_langs: Boolean(allLangCheck.checked), release_year_only: filterYear });
       var queryParts = [];
       if (!allLangCheck.checked) {
-        queryParts.push("(lang:ja OR lang:en)");
+        queryParts.push(IS_EN_PAGE ? "lang:en" : "(lang:ja OR lang:en)");
       }
       if (filterYear) {
         queryParts.push("year=" + RELEASE_YEAR);
