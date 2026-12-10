@@ -1,8 +1,8 @@
 (function () {
   "use strict";
 
-  var MAX_CARDS = 9;
-  var MAX_RESULTS = 30;
+  var Core = window.My9Core;
+  var MAX_CARDS = Core.MAX_CARDS;
   var API_BASE = "https://api.scryfall.com";
 
   // ── i18n ──
@@ -24,6 +24,7 @@
     confirmClear: "すべてのカードをクリアしますか？",
     noResults: "検索結果がありません",
     add: "追加",
+    inSlotBadge: function (n) { return "スロット#" + n + "に配置中"; },
     verOpen: "▲ 他Ver",
     verClosed: "▼ 他Ver",
     verLoading: "読込中",
@@ -76,7 +77,7 @@
   var IS_EN_PAGE = document.documentElement.lang === "en";
 
   function isAllowedDefaultLang(langCode) {
-    return IS_EN_PAGE ? langCode === "en" : (langCode === "ja" || langCode === "en");
+    return Core.isAllowedDefaultLang(langCode, IS_EN_PAGE);
   }
 
   var T = Object.assign({}, defaultLang, (typeof window.SITE_LANG === "object" && window.SITE_LANG) ? window.SITE_LANG : {});
@@ -157,21 +158,28 @@
   // ════════════════════════════════════════
 
   function getImageUrl(card) {
-    if (card.image_uris) {
-      return card.image_uris.border_crop || card.image_uris.normal || null;
-    }
-    if (card.card_faces && card.card_faces[0] && card.card_faces[0].image_uris) {
-      return card.card_faces[0].image_uris.border_crop || card.card_faces[0].image_uris.normal || null;
-    }
-    return null;
+    return Core.getCardImageUrl(card);
   }
 
   function getDisplayName(card) {
-    if (card.printed_name) return card.printed_name;
-    if (card.card_faces && card.card_faces[0] && card.card_faces[0].printed_name) {
-      return card.card_faces[0].printed_name;
-    }
-    return card.name;
+    return Core.getCardDisplayName(card);
+  }
+
+  function createLoadingEl(text, className) {
+    var wrap = document.createElement("div");
+    wrap.className = className || "loading";
+    var spinner = document.createElement("span");
+    spinner.className = "spinner";
+    wrap.appendChild(spinner);
+    wrap.appendChild(document.createTextNode(text));
+    return wrap;
+  }
+
+  function createTextEl(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined && text !== null) el.textContent = text;
+    return el;
   }
 
   function setStatus(msg, isError) {
@@ -194,7 +202,7 @@
 
   // カードを "set:collector_number:lang" 形式でエンコード
   function encodeCard(card) {
-    return card.set + ":" + card.collector_number + ":" + card.lang;
+    return Core.encodeCard(card);
   }
 
   function buildShareUrl() {
@@ -212,46 +220,14 @@
   var hasInitialized = false;
 
   function serializeCardForCache(card) {
-    if (!card) return null;
-    var cached = {
-      id: card.id || "",
-      set: card.set || "",
-      set_name: card.set_name || "",
-      collector_number: card.collector_number || "",
-      lang: card.lang || "",
-      name: card.name || "",
-      printed_name: card.printed_name || "",
-      type_line: card.type_line || "",
-      prints_search_uri: card.prints_search_uri || ""
-    };
-    if (card.image_uris) {
-      cached.image_uris = {
-        border_crop: card.image_uris.border_crop || "",
-        normal: card.image_uris.normal || "",
-        small: card.image_uris.small || ""
-      };
-    }
-    if (card.card_faces && card.card_faces[0]) {
-      cached.card_faces = [{
-        printed_name: card.card_faces[0].printed_name || "",
-        image_uris: card.card_faces[0].image_uris ? {
-          border_crop: card.card_faces[0].image_uris.border_crop || "",
-          normal: card.card_faces[0].image_uris.normal || "",
-          small: card.card_faces[0].image_uris.small || ""
-        } : undefined
-      }];
-    }
-    return cached;
+    return Core.serializeCardForCache(card);
   }
 
   function loadCachedSelection() {
     try {
       var raw = localStorage.getItem(CACHE_KEY);
       if (!raw) return null;
-      var parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed) || parsed.length !== MAX_CARDS) return null;
-      var hasAny = parsed.some(function (c) { return c && c.set && c.collector_number; });
-      return hasAny ? parsed : null;
+      return Core.validateCachedSelection(JSON.parse(raw));
     } catch (e) {
       return null;
     }
@@ -314,7 +290,35 @@
   //  Modal
   // ════════════════════════════════════════
 
+  var searchController = null;
+  var searchRequestToken = 0;
+  var modalLastFocusedEl = null;
+  var previewLastFocusedEl = null;
+
+  function abortActiveSearch() {
+    searchRequestToken++;
+    if (searchController) {
+      try { searchController.abort(); } catch (e) { /* ignore */ }
+      searchController = null;
+    }
+    searchBtn.disabled = false;
+  }
+
+  function syncBodyModalState() {
+    var anyOpen = modalOverlay.classList.contains("open") ||
+      Boolean(previewModalEl && previewModalEl.classList.contains("open"));
+    document.body.classList.toggle("modal-open", anyOpen);
+  }
+
+  function restoreFocus(el) {
+    if (el && el.isConnected && typeof el.focus === "function") {
+      try { el.focus(); } catch (e) { /* ignore */ }
+    }
+  }
+
   function openModal(index) {
+    abortActiveSearch();
+    modalLastFocusedEl = document.activeElement;
     activeSlotIndex = index;
     var card = selected[index];
     if (card) {
@@ -323,36 +327,52 @@
       modalTitle.textContent = T.slotAdd(index + 1);
     }
     modalOverlay.classList.add("open");
+    syncBodyModalState();
     searchInput.value = "";
     statusEl.textContent = "";
-    resultsEl.innerHTML = "";
+    resultsEl.replaceChildren();
     searchInput.focus();
   }
 
   function closeModal() {
+    abortActiveSearch();
     activeSlotIndex = -1;
     modalOverlay.classList.remove("open");
+    syncBodyModalState();
+    var target = modalLastFocusedEl;
+    modalLastFocusedEl = null;
+    restoreFocus(target);
   }
 
   async function openVersionModal(index) {
     var card = selected[index];
     if (!card || !card.prints_search_uri) return;
 
+    abortActiveSearch();
+    var token = searchRequestToken;
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    searchController = controller;
+
+    modalLastFocusedEl = document.activeElement;
     activeSlotIndex = index;
     modalTitle.textContent = T.versionsOf(getDisplayName(card));
     modalOverlay.classList.add("open");
+    syncBodyModalState();
     searchInput.value = "";
     statusEl.textContent = "";
-    resultsEl.innerHTML = '<div class="loading"><span class="spinner"></span>' + T.loadingVersions + '</div>';
+    resultsEl.replaceChildren(createLoadingEl(T.loadingVersions, "loading"));
 
     try {
-      var resp = await fetch(card.prints_search_uri + "&include_multilingual=true");
+      var fetchOpts = controller ? { signal: controller.signal } : undefined;
+      var resp = await fetch(card.prints_search_uri + "&include_multilingual=true", fetchOpts);
+      if (token !== searchRequestToken) return;
       if (!resp.ok) {
         setStatus(T.fetchError, true);
-        resultsEl.innerHTML = "";
+        resultsEl.replaceChildren();
         return;
       }
       var data = await resp.json();
+      if (token !== searchRequestToken) return;
       var versions = data.data || [];
       if (!allLangCheck.checked) {
         versions = versions.filter(function (v) { return isAllowedDefaultLang(v.lang); });
@@ -360,8 +380,13 @@
       setStatus(T.versionsCount(versions.length));
       renderResults(versions);
     } catch (err) {
+      if (token !== searchRequestToken || (err && err.name === "AbortError")) return;
       setStatus(T.networkError(err.message), true);
-      resultsEl.innerHTML = "";
+      resultsEl.replaceChildren();
+    } finally {
+      if (searchController === controller) {
+        searchController = null;
+      }
     }
   }
 
@@ -373,7 +398,7 @@
   var didDrag = false;
 
   function renderGrid() {
-    gridEl.innerHTML = "";
+    gridEl.replaceChildren();
 
     for (var i = 0; i < MAX_CARDS; i++) {
       var slot = document.createElement("div");
@@ -686,7 +711,7 @@
   // ════════════════════════════════════════
 
   function renderResults(cards, clearFirst) {
-    if (clearFirst !== false) resultsEl.innerHTML = "";
+    if (clearFirst !== false) resultsEl.replaceChildren();
     if (cards.length === 0 && currentShownCards === 0) {
       setStatus(T.noResults);
       return;
@@ -724,8 +749,16 @@
 
       var meta = document.createElement("div");
       meta.className = "result-meta";
-      meta.textContent = (card.set || "").toUpperCase() + " #" + (card.collector_number || "?");
-      if (card.type_line) meta.textContent += " · " + card.type_line.split("—")[0].trim();
+      var metaText = (card.set || "").toUpperCase() + " #" + (card.collector_number || "?");
+      if (card.type_line) metaText += " · " + card.type_line.split("—")[0].trim();
+      meta.appendChild(document.createTextNode(metaText));
+
+      // 重複選択は仕様として常に許可しつつ、配置済みスロットのみさりげなく案内
+      var existingIdx = Core.findCardSlotIndex(selected, card);
+      if (existingIdx !== -1 && typeof T.inSlotBadge === "function") {
+        var badge = createTextEl("span", "result-in-slot", T.inSlotBadge(existingIdx + 1));
+        meta.appendChild(badge);
+      }
       info.appendChild(meta);
 
       el.appendChild(info);
@@ -735,11 +768,15 @@
       actions.className = "result-actions";
 
       var addBtn = document.createElement("button");
+      addBtn.type = "button";
       addBtn.className = "result-add-btn";
       addBtn.textContent = T.add;
       (function (c) {
         addBtn.addEventListener("click", function (e) {
           e.stopPropagation();
+          selectCard(c);
+        });
+        el.addEventListener("click", function () {
           selectCard(c);
         });
       })(card);
@@ -758,6 +795,7 @@
 
   function createVersionButton(card, parentEl) {
     var verBtn = document.createElement("button");
+    verBtn.type = "button";
     verBtn.className = "result-ver-btn";
     verBtn.textContent = T.verClosed;
 
@@ -775,9 +813,10 @@
       }
 
       // Create row and fetch
+      var token = searchRequestToken;
       versionsRow = document.createElement("div");
       versionsRow.className = "versions-row";
-      versionsRow.innerHTML = '<div class="ver-loading"><span class="spinner"></span>' + T.verLoading + '</div>';
+      versionsRow.appendChild(createLoadingEl(T.verLoading, "ver-loading"));
       // Insert after the result-card
       parentEl.parentNode.insertBefore(versionsRow, parentEl.nextSibling);
       verBtn.textContent = T.verOpen;
@@ -786,13 +825,14 @@
       fetch(card.prints_search_uri + "&include_multilingual=true")
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {
-          versionsRow.innerHTML = "";
+          if (token !== searchRequestToken || !versionsRow.isConnected) return;
+          versionsRow.replaceChildren();
           var vers = (data && data.data) ? data.data : [];
           if (!allLangCheck.checked) {
             vers = vers.filter(function (v) { return isAllowedDefaultLang(v.lang); });
           }
           if (vers.length === 0) {
-            versionsRow.innerHTML = '<div class="ver-loading">' + T.verNone + '</div>';
+            versionsRow.appendChild(createTextEl("div", "ver-loading", T.verNone));
             return;
           }
           vers.forEach(function (ver) {
@@ -800,7 +840,8 @@
           });
         })
         .catch(function () {
-          versionsRow.innerHTML = '<div class="ver-loading">' + T.fetchError + '</div>';
+          if (token !== searchRequestToken || !versionsRow.isConnected) return;
+          versionsRow.replaceChildren(createTextEl("div", "ver-loading", T.fetchError));
         });
     });
 
@@ -837,56 +878,70 @@
     var query = searchInput.value.trim();
     if (!query) { setStatus(T.enterQuery); return; }
 
+    abortActiveSearch();
+    var token = searchRequestToken;
+    var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    searchController = controller;
+
     searchBtn.disabled = true;
     setStatus(T.searching);
-    resultsEl.innerHTML = '<div class="loading"><span class="spinner"></span>' + T.searching + '</div>';
+    resultsEl.replaceChildren(createLoadingEl(T.searching, "loading"));
     currentTotalCards = 0;
     currentShownCards = 0;
 
     try {
       var filterYear = Boolean(yearFilterCheck && yearFilterCheck.checked && RELEASE_YEAR);
       track("search_cards", { include_all_langs: Boolean(allLangCheck.checked), release_year_only: filterYear });
-      var queryParts = [];
-      if (!allLangCheck.checked) {
-        queryParts.push(IS_EN_PAGE ? "lang:en" : "(lang:ja OR lang:en)");
-      }
-      if (filterYear) {
-        queryParts.push("year=" + RELEASE_YEAR);
-      }
-      queryParts.push(query);
-      var fullQuery = queryParts.join(" ");
+      var fullQuery = Core.buildUserSearchQuery({
+        query: query,
+        includeAllLangs: Boolean(allLangCheck.checked),
+        isEnPage: IS_EN_PAGE,
+        filterYear: filterYear,
+        releaseYear: RELEASE_YEAR
+      });
       var url = API_BASE + "/cards/search?q=" + encodeURIComponent(fullQuery) + "&include_multilingual=true";
-      await fetchAndAppendResults(url, true);
+      await fetchAndAppendResults(url, true, token, controller);
     } catch (err) {
+      if (token !== searchRequestToken || (err && err.name === "AbortError")) return;
       setStatus(T.networkError(err.message), true);
-      resultsEl.innerHTML = "";
+      resultsEl.replaceChildren();
     } finally {
-      searchBtn.disabled = false;
+      if (searchController === controller) {
+        searchController = null;
+      }
+      if (token === searchRequestToken) {
+        searchBtn.disabled = false;
+      }
     }
   }
 
-  async function fetchAndAppendResults(url, isFirstPage) {
+  async function fetchAndAppendResults(url, isFirstPage, token, controller) {
     if (isFirstPage) {
-      resultsEl.innerHTML = '<div class="loading"><span class="spinner"></span>' + T.searching + '</div>';
+      resultsEl.replaceChildren(createLoadingEl(T.searching, "loading"));
     }
 
-    var resp = await fetch(url);
+    var fetchOpts = controller ? { signal: controller.signal } : undefined;
+    var resp = await fetch(url, fetchOpts);
+    if (token !== searchRequestToken) return;
+
     if (!resp.ok) {
       var errBody = null;
       try { errBody = await resp.json(); } catch (e) { /* ignore */ }
+      if (token !== searchRequestToken) return;
       var errMsg = (errBody && errBody.details) ? errBody.details : "HTTP " + resp.status;
       setStatus(T.searchError(errMsg), true);
-      if (isFirstPage) resultsEl.innerHTML = "";
+      if (isFirstPage) resultsEl.replaceChildren();
       return;
     }
 
     var data = await resp.json();
+    if (token !== searchRequestToken) return;
     var cards = data.data || [];
 
     if (isFirstPage) {
       currentTotalCards = data.total_cards || 0;
       currentShownCards = 0;
-      resultsEl.innerHTML = "";
+      resultsEl.replaceChildren();
     }
 
     // Remove existing "load more" button
@@ -900,20 +955,29 @@
     // Add "load more" button if there are more pages
     if (data.has_more && data.next_page) {
       var moreBtn = document.createElement("button");
+      moreBtn.type = "button";
       moreBtn.className = "load-more-btn";
       moreBtn.textContent = T.showMore(currentShownCards, currentTotalCards);
-      (function (nextUrl) {
+      (function (nextUrl, expectedToken) {
         moreBtn.addEventListener("click", async function () {
+          if (expectedToken !== searchRequestToken) return;
           moreBtn.disabled = true;
           moreBtn.textContent = T.loading;
+          var pageController = typeof AbortController !== "undefined" ? new AbortController() : null;
+          searchController = pageController;
           try {
-            await fetchAndAppendResults(nextUrl, false);
+            await fetchAndAppendResults(nextUrl, false, expectedToken, pageController);
           } catch (err) {
+            if (expectedToken !== searchRequestToken || (err && err.name === "AbortError")) return;
             moreBtn.textContent = T.loadError;
             moreBtn.disabled = false;
+          } finally {
+            if (searchController === pageController) {
+              searchController = null;
+            }
           }
         });
-      })(data.next_page);
+      })(data.next_page, token);
       resultsEl.appendChild(moreBtn);
     }
   }
@@ -922,7 +986,7 @@
   //  Restore from URL
   // ════════════════════════════════════════
 
-  // "set:number:lang" → API URL
+  // "set:number:lang" → API URL (フォールバック用)
   function cardCodeToUrl(code) {
     var parts = code.split(":");
     if (parts.length === 3) {
@@ -930,6 +994,99 @@
     }
     // 旧形式(UUID)フォールバック
     return API_BASE + "/cards/" + encodeURIComponent(code);
+  }
+
+  function normalizeCodeKey(code) {
+    var parts = code.split(":");
+    if (parts.length === 3) {
+      return parts[0].toLowerCase() + ":" + parts[1] + ":" + parts[2].toLowerCase();
+    }
+    return code.toLowerCase();
+  }
+
+  async function fetchCardsByCodesBatch(codes) {
+    var cardMap = Object.create(null);
+    var codeItems = codes.filter(function (c) { return Core.CODE_RE.test(c); });
+    var uuidItems = codes.filter(function (c) { return Core.UUID_RE.test(c); });
+    var tasks = [];
+
+    if (codeItems.length > 0) {
+      var batchQuery = Core.buildBatchSearchQuery(codeItems);
+      if (batchQuery) {
+        var searchUrl = API_BASE + "/cards/search?unique=prints&include_multilingual=true&q=" + encodeURIComponent(batchQuery);
+        tasks.push(
+          fetch(searchUrl)
+            .then(function (resp) { return resp.ok ? resp.json() : null; })
+            .then(function (data) {
+              if (!data || !Array.isArray(data.data)) return;
+              data.data.forEach(function (card) {
+                var key = (card.set || "").toLowerCase() + ":" + card.collector_number + ":" + (card.lang || "").toLowerCase();
+                cardMap[key] = card;
+              });
+            })
+            .catch(function () { /* fallback handled below */ })
+        );
+      }
+    }
+
+    if (uuidItems.length > 0) {
+      var uniqueUuids = [];
+      var seenUuid = Object.create(null);
+      uuidItems.forEach(function (id) {
+        var low = id.toLowerCase();
+        if (!seenUuid[low]) {
+          seenUuid[low] = true;
+          uniqueUuids.push(id);
+        }
+      });
+      tasks.push(
+        fetch(API_BASE + "/cards/collection", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ identifiers: uniqueUuids.map(function (id) { return { id: id }; }) })
+        })
+          .then(function (resp) { return resp.ok ? resp.json() : null; })
+          .then(function (data) {
+            if (!data || !Array.isArray(data.data)) return;
+            data.data.forEach(function (card) {
+              if (card && card.id) {
+                cardMap[card.id.toLowerCase()] = card;
+              }
+            });
+          })
+          .catch(function () { /* fallback handled below */ })
+      );
+    }
+
+    await Promise.all(tasks);
+
+    // バッチ検索で取りこぼしたカードが少数（3件以下）なら個別フォールバックで補完
+    var missingUnique = [];
+    var seenMissing = Object.create(null);
+    codes.forEach(function (code) {
+      var key = normalizeCodeKey(code);
+      if (!cardMap[key] && !seenMissing[key]) {
+        seenMissing[key] = true;
+        missingUnique.push(code);
+      }
+    });
+
+    if (missingUnique.length > 0 && missingUnique.length <= 3) {
+      var fallbackResults = await Promise.all(missingUnique.map(function (code) {
+        return fetch(cardCodeToUrl(code))
+          .then(function (resp) { return resp.ok ? resp.json() : null; })
+          .catch(function () { return null; });
+      }));
+      fallbackResults.forEach(function (card, idx) {
+        if (card) {
+          cardMap[normalizeCodeKey(missingUnique[idx])] = card;
+        }
+      });
+    }
+
+    return codes.map(function (code) {
+      return cardMap[normalizeCodeKey(code)] || null;
+    });
   }
 
   function appendRestoreDraftButton() {
@@ -968,25 +1125,29 @@
   }
 
   async function restoreByCodes(codesParam, source) {
-    var codes = codesParam.split(",").map(function (s) { return s.trim(); }).filter(Boolean).slice(0, MAX_CARDS);
+    var rawItems = codesParam.split(",").map(function (s) { return s.trim(); }).filter(Boolean).slice(0, MAX_CARDS);
+    var codes = Core.parseCardCodes(codesParam);
+    var invalidCount = Math.max(0, rawItems.length - codes.length);
+    if (rawItems.length === 0) {
+      hasInitialized = true;
+      renderGrid();
+      return;
+    }
     if (codes.length === 0) {
       hasInitialized = true;
       renderGrid();
+      setRestoreStatus(T.restoredPartial(0, invalidCount), true);
+      appendRestoreDraftButton();
       return;
     }
 
     setRestoreStatus(T.restoringFrom(source));
 
     try {
-      var promises = codes.map(function (code) {
-        return fetch(cardCodeToUrl(code))
-          .then(function (resp) { return resp.ok ? resp.json() : null; })
-          .catch(function () { return null; });
-      });
-      var results = await Promise.all(promises);
+      var results = await fetchCardsByCodesBatch(codes);
 
       selected = new Array(MAX_CARDS).fill(null);
-      var notFound = 0;
+      var notFound = invalidCount;
       results.forEach(function (card, i) {
         if (card) {
           selected[i] = card;
@@ -1068,32 +1229,7 @@
     }
   }
 
-  var IMAGE_LAYOUTS = {
-    tall: {
-      width: 960,
-      height: 1380,
-      cols: 3,
-      cardW: 290,
-      cardH: 404,
-      gapX: 16,
-      gapY: 16,
-      left: 29,
-      top: 68,
-      radius: 10
-    },
-    wide: {
-      width: 1200,
-      height: 630,
-      cols: 5,
-      cardW: 212,
-      cardH: 295,
-      gapX: 14,
-      gapY: 14,
-      left: 42,
-      top: 13,
-      radius: 8
-    }
-  };
+  var IMAGE_LAYOUTS = Core.IMAGE_LAYOUTS;
 
   var currentImageLayout = "tall";
   var cachedBlobs = {};
@@ -1359,40 +1495,94 @@
     var overlay = document.createElement("div");
     overlay.className = "modal-overlay preview-modal-overlay";
     overlay.id = "previewModalOverlay";
-    overlay.innerHTML =
-      '<div class="modal preview-modal">' +
-        '<div class="modal-header">' +
-          '<span class="modal-title">' + T.previewTitle + '</span>' +
-          '<button class="modal-close" id="previewModalClose" aria-label="Close">&times;</button>' +
-        '</div>' +
-        '<div class="preview-tabs" role="tablist">' +
-          '<button type="button" class="preview-tab active" data-layout="tall" role="tab" aria-selected="true">' + T.layoutTall + '</button>' +
-          '<button type="button" class="preview-tab" data-layout="wide" role="tab" aria-selected="false">' + T.layoutWide + '</button>' +
-        '</div>' +
-        '<div class="preview-stage">' +
-          '<div class="preview-loading" id="previewLoading"><span class="spinner"></span>' + T.previewGenerating + '</div>' +
-          '<img class="preview-img" id="previewImg" alt="" hidden>' +
-        '</div>' +
-        '<div class="preview-status" id="previewStatus"></div>' +
-        '<div class="preview-actions">' +
-          '<button type="button" class="btn-action btn-save" id="previewDownloadBtn" disabled>' + T.downloadImage + '</button>' +
-          '<button type="button" class="btn-action btn-copy" id="previewCopyBtn" disabled>' + T.copyImage + '</button>' +
-        '</div>' +
-        '<p class="preview-hint">' + T.previewHint + '</p>' +
-      '</div>';
+
+    var modal = document.createElement("div");
+    modal.className = "modal preview-modal";
+
+    var header = document.createElement("div");
+    header.className = "modal-header";
+    var titleEl = createTextEl("span", "modal-title", T.previewTitle);
+    var closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "modal-close";
+    closeBtn.id = "previewModalClose";
+    closeBtn.setAttribute("aria-label", "Close");
+    closeBtn.textContent = "\u00d7";
+    header.appendChild(titleEl);
+    header.appendChild(closeBtn);
+
+    var tabs = document.createElement("div");
+    tabs.className = "preview-tabs";
+    tabs.setAttribute("role", "tablist");
+
+    var tabTall = createTextEl("button", "preview-tab active", T.layoutTall);
+    tabTall.type = "button";
+    tabTall.dataset.layout = "tall";
+    tabTall.setAttribute("role", "tab");
+    tabTall.setAttribute("aria-selected", "true");
+
+    var tabWide = createTextEl("button", "preview-tab", T.layoutWide);
+    tabWide.type = "button";
+    tabWide.dataset.layout = "wide";
+    tabWide.setAttribute("role", "tab");
+    tabWide.setAttribute("aria-selected", "false");
+
+    tabs.appendChild(tabTall);
+    tabs.appendChild(tabWide);
+
+    var stage = document.createElement("div");
+    stage.className = "preview-stage";
+    var loadingEl = createLoadingEl(T.previewGenerating, "preview-loading");
+    loadingEl.id = "previewLoading";
+    var imgEl = document.createElement("img");
+    imgEl.className = "preview-img";
+    imgEl.id = "previewImg";
+    imgEl.alt = "";
+    imgEl.hidden = true;
+    stage.appendChild(loadingEl);
+    stage.appendChild(imgEl);
+
+    var pStatus = document.createElement("div");
+    pStatus.className = "preview-status";
+    pStatus.id = "previewStatus";
+
+    var actions = document.createElement("div");
+    actions.className = "preview-actions";
+    var downloadBtn = createTextEl("button", "btn-action btn-save", T.downloadImage);
+    downloadBtn.type = "button";
+    downloadBtn.id = "previewDownloadBtn";
+    downloadBtn.disabled = true;
+
+    var copyImgBtn = createTextEl("button", "btn-action btn-copy", T.copyImage);
+    copyImgBtn.type = "button";
+    copyImgBtn.id = "previewCopyBtn";
+    copyImgBtn.disabled = true;
+
+    actions.appendChild(downloadBtn);
+    actions.appendChild(copyImgBtn);
+
+    var hintEl = createTextEl("p", "preview-hint", T.previewHint);
+
+    modal.appendChild(header);
+    modal.appendChild(tabs);
+    modal.appendChild(stage);
+    modal.appendChild(pStatus);
+    modal.appendChild(actions);
+    modal.appendChild(hintEl);
+    overlay.appendChild(modal);
 
     document.body.appendChild(overlay);
 
     previewModalEl = overlay;
-    previewImgEl = overlay.querySelector("#previewImg");
-    previewStatusEl = overlay.querySelector("#previewStatus");
-    previewLoadingEl = overlay.querySelector("#previewLoading");
-    previewDownloadBtn = overlay.querySelector("#previewDownloadBtn");
-    previewCopyBtn = overlay.querySelector("#previewCopyBtn");
-    previewTabTall = overlay.querySelector('[data-layout="tall"]');
-    previewTabWide = overlay.querySelector('[data-layout="wide"]');
+    previewImgEl = imgEl;
+    previewStatusEl = pStatus;
+    previewLoadingEl = loadingEl;
+    previewDownloadBtn = downloadBtn;
+    previewCopyBtn = copyImgBtn;
+    previewTabTall = tabTall;
+    previewTabWide = tabWide;
 
-    overlay.querySelector("#previewModalClose").addEventListener("click", closePreviewModal);
+    closeBtn.addEventListener("click", closePreviewModal);
     overlay.addEventListener("click", function (e) {
       if (e.target === overlay) closePreviewModal();
     });
@@ -1422,7 +1612,12 @@
 
   function closePreviewModal() {
     if (!previewModalEl) return;
+    previewRenderToken++;
     previewModalEl.classList.remove("open");
+    syncBodyModalState();
+    var target = previewLastFocusedEl;
+    previewLastFocusedEl = null;
+    restoreFocus(target);
   }
 
   function updatePreviewTabUI() {
@@ -1519,8 +1714,12 @@
 
   function saveAsImage() {
     if (filledCount() === 0) return;
+    previewLastFocusedEl = document.activeElement;
     ensurePreviewModal();
     previewModalEl.classList.add("open");
+    syncBodyModalState();
+    var closeBtn = previewModalEl.querySelector("#previewModalClose");
+    if (closeBtn) closeBtn.focus();
     renderPreviewForLayout(currentImageLayout);
   }
 
@@ -1534,19 +1733,36 @@
     if (e.target === modalOverlay) closeModal();
   });
 
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    if (previewModalEl && previewModalEl.classList.contains("open")) {
+      closePreviewModal();
+    } else if (modalOverlay.classList.contains("open")) {
+      closeModal();
+    }
+  });
+
   // Search
   searchBtn.addEventListener("click", doSearch);
   searchInput.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") doSearch();
+    if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) {
+      doSearch();
+    }
   });
   if (allLangCheck) {
     allLangCheck.addEventListener("change", function () {
       savePrefs({ allLang: Boolean(allLangCheck.checked) });
+      if (modalOverlay.classList.contains("open") && searchInput.value.trim()) {
+        doSearch();
+      }
     });
   }
   if (yearFilterCheck) {
     yearFilterCheck.addEventListener("change", function () {
       savePrefs({ yearFilter: Boolean(yearFilterCheck.checked) });
+      if (modalOverlay.classList.contains("open") && searchInput.value.trim()) {
+        doSearch();
+      }
     });
   }
 

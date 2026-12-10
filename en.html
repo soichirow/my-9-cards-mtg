@@ -231,70 +231,8 @@
   </div>
 </div>
 
-<script>
-window.SITE_LANG = {
-  slotChange: function (n) { return "Change slot " + n; },
-  slotAdd: function (n) { return "Add card to slot " + n; },
-  versionsOf: function (name) { return name + " — Versions"; },
-  loadingVersions: "Loading versions...",
-  fetchError: "Fetch error",
-  versionsCount: function (n) { return n + (n === 1 ? " version" : " versions"); },
-  networkError: function (msg) { return "Network error: " + msg; },
-  canPickMore: function (remaining) { return remaining + (remaining === 1 ? " more to go" : " left to pick") + " (already shareable)"; },
-  allSelected: "All 9 selected!",
-  select: "Select",
-  change: "Change",
-  altVer: "Versions",
-  remove: "Remove",
-  confirmNew: "Clear current selection and start fresh?",
-  confirmClear: "Clear all cards?",
-  noResults: "No results found",
-  add: "Add",
-  verOpen: "\u25b2 Versions",
-  verClosed: "\u25bc Versions",
-  verLoading: "Loading",
-  verNone: "No versions",
-  enterQuery: "Enter a search query",
-  searching: "Searching...",
-  showingOf: function (shown, total) { return "Showing " + shown + " of " + total; },
-  showMore: function (shown, total) { return "Show more (" + shown + " / " + total + ")"; },
-  loading: "Loading...",
-  loadError: "Load error. Tap to retry",
-  sourceLink: "link",
-  sourceLocal: "last session",
-  restoringFrom: function (src) { return "Restoring cards from " + src + "..."; },
-  restoredPartial: function (ok, fail) { return "Restored " + ok + (ok === 1 ? " card" : " cards") + " (" + fail + " could not be loaded)"; },
-  restoredAll: function (n) { return "Restored " + n + (n === 1 ? " card" : " cards"); },
-  restoredFromCache: function (n) { return "Restored " + n + (n === 1 ? " card" : " cards") + " from your last session"; },
-  restoreMyDraft: "Back to my saved 9",
-  restoreError: function (msg) { return "Restore error: " + msg; },
-  linkCopied: "Link copied!",
-  copyFailed: "Copy failed. Please copy the URL manually.",
-  shareText: function (url) { return "The 9 MTG Cards That Made Me\n#My9MTGCards #私を作ったマジック9枚\n" + url; },
-  imageTitle: "The 9 MTG Cards That Made Me",
-  generating: "Generating...",
-  shared: "Shared!",
-  sharedWithImage: "Shared image & link!",
-  imageCopiedForPost: "Image copied! Paste it (Ctrl+V / Cmd+V) in the post composer.",
-  imageSavedForPost: "Image saved! Attach it in the post composer.",
-  openPostComposer: "Open post composer",
-  imageSaved: "Image saved!",
-  imageCopied: "Image copied!",
-  imageCopyFailed: "Image copy is not supported in this browser. Please use Save Image.",
-  imageError: function (msg) { return "Failed to generate image: " + msg; },
-  saveAsImage: "Preview & Save Image",
-  previewTitle: "Preview & Save Image",
-  layoutTall: "Portrait 3×3",
-  layoutWide: "Landscape 5+4",
-  downloadImage: "Save Image",
-  copyImage: "Copy Image",
-  previewGenerating: "Generating image...",
-  previewHint: "On mobile, you can also press and hold the image to save.",
-  searchError: function (msg) { return "Search error: " + msg; },
-  selectedLabel: "selected",
-  langFilterLabel: "Show cards in other languages"
-};
-</script>
+<script src="core.js"></script>
+<script src="lang-en.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

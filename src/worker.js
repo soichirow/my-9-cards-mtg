@@ -13,7 +13,7 @@
 const SITE_ORIGIN = "https://9cards.so1ro.com";
 const MAX_CARDS = 9;
 
-const LAYOUTS = {
+export const LAYOUTS = {
   wide: {
     width: 1200,
     height: 630,
@@ -85,7 +85,7 @@ const SCRYFALL_HEADERS = {
   Accept: "application/json",
 };
 
-const CSP_VALUE =
+export const CSP_VALUE =
   "default-src 'self'; " +
   "script-src 'self' 'unsafe-inline' static.cloudflareinsights.com https://www.googletagmanager.com https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.adtrafficquality.google https://*.googleadservices.com https://*.google.com https://*.doubleclick.net; " +
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +

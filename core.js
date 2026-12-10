@@ -1,0 +1,182 @@
+(function (root) {
+  "use strict";
+
+  var MAX_CARDS = 9;
+  var CODE_RE = /^[a-z0-9]{2,10}:[a-zA-Z0-9★†☆\-]+:[a-z]{2,5}$/;
+  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  var IMAGE_LAYOUTS = {
+    tall: {
+      width: 960,
+      height: 1380,
+      cols: 3,
+      cardW: 290,
+      cardH: 404,
+      gapX: 16,
+      gapY: 16,
+      left: 29,
+      top: 68,
+      radius: 10
+    },
+    wide: {
+      width: 1200,
+      height: 630,
+      cols: 5,
+      cardW: 212,
+      cardH: 295,
+      gapX: 14,
+      gapY: 14,
+      left: 42,
+      top: 13,
+      radius: 8
+    }
+  };
+
+  function encodeCard(card) {
+    if (!card || !card.set || !card.collector_number || !card.lang) return "";
+    return card.set + ":" + card.collector_number + ":" + card.lang;
+  }
+
+  function parseCardCodes(raw) {
+    if (!raw || typeof raw !== "string") return [];
+    return raw
+      .split(",")
+      .map(function (s) { return s.trim(); })
+      .filter(function (s) { return CODE_RE.test(s) || UUID_RE.test(s); })
+      .slice(0, MAX_CARDS);
+  }
+
+  function buildBatchSearchQuery(codes) {
+    if (!Array.isArray(codes)) return "";
+    var seen = Object.create(null);
+    return codes
+      .filter(function (code) {
+        if (!CODE_RE.test(code)) return false;
+        var norm = code.toLowerCase();
+        if (seen[norm]) return false;
+        seen[norm] = true;
+        return true;
+      })
+      .map(function (code) {
+        var parts = code.split(":");
+        var set = parts[0];
+        var num = parts[1];
+        var lang = parts[2];
+        var cnToken = /^[a-zA-Z0-9]+$/.test(num) ? ("cn:" + num) : ('cn:"' + num + '"');
+        return "(set:" + set + " " + cnToken + " lang:" + lang + ")";
+      })
+      .join(" OR ");
+  }
+
+  function isAllowedDefaultLang(langCode, isEnPage) {
+    return isEnPage ? langCode === "en" : (langCode === "ja" || langCode === "en");
+  }
+
+  function buildUserSearchQuery(opts) {
+    var query = (opts && typeof opts.query === "string") ? opts.query.trim() : "";
+    if (!query) return "";
+    var parts = [];
+    if (!opts.includeAllLangs) {
+      parts.push(opts.isEnPage ? "lang:en" : "(lang:ja OR lang:en)");
+    }
+    if (opts.filterYear && opts.releaseYear) {
+      parts.push("year=" + opts.releaseYear);
+    }
+    parts.push(query);
+    return parts.join(" ");
+  }
+
+  function getCardImageUrl(card) {
+    if (!card) return null;
+    if (card.image_uris) {
+      return card.image_uris.border_crop || card.image_uris.normal || card.image_uris.small || null;
+    }
+    if (card.card_faces && card.card_faces[0] && card.card_faces[0].image_uris) {
+      var faceUris = card.card_faces[0].image_uris;
+      return faceUris.border_crop || faceUris.normal || faceUris.small || null;
+    }
+    return null;
+  }
+
+  function getCardDisplayName(card) {
+    if (!card) return "";
+    if (card.printed_name) return card.printed_name;
+    if (card.card_faces && card.card_faces[0] && card.card_faces[0].printed_name) {
+      return card.card_faces[0].printed_name;
+    }
+    return card.name || "";
+  }
+
+  function serializeCardForCache(card) {
+    if (!card) return null;
+    var cached = {
+      id: card.id || "",
+      oracle_id: card.oracle_id || "",
+      set: card.set || "",
+      set_name: card.set_name || "",
+      collector_number: card.collector_number || "",
+      lang: card.lang || "",
+      name: card.name || "",
+      printed_name: card.printed_name || "",
+      type_line: card.type_line || "",
+      prints_search_uri: card.prints_search_uri || ""
+    };
+    if (card.image_uris) {
+      cached.image_uris = {
+        border_crop: card.image_uris.border_crop || "",
+        normal: card.image_uris.normal || "",
+        small: card.image_uris.small || ""
+      };
+    }
+    if (card.card_faces && card.card_faces[0]) {
+      var f0 = card.card_faces[0];
+      cached.card_faces = [{
+        printed_name: f0.printed_name || "",
+        image_uris: f0.image_uris ? {
+          border_crop: f0.image_uris.border_crop || "",
+          normal: f0.image_uris.normal || "",
+          small: f0.image_uris.small || ""
+        } : undefined
+      }];
+    }
+    return cached;
+  }
+
+  function validateCachedSelection(parsed) {
+    if (!Array.isArray(parsed) || parsed.length !== MAX_CARDS) return null;
+    var hasAny = parsed.some(function (c) {
+      return Boolean(c && typeof c === "object" && c.set && c.collector_number);
+    });
+    return hasAny ? parsed : null;
+  }
+
+  function findCardSlotIndex(selected, card) {
+    if (!Array.isArray(selected) || !card) return -1;
+    var targetCode = encodeCard(card);
+    for (var i = 0; i < selected.length; i++) {
+      var item = selected[i];
+      if (!item) continue;
+      if (card.oracle_id && item.oracle_id && item.oracle_id === card.oracle_id) return i;
+      if (card.name && item.name && item.name === card.name) return i;
+      if (targetCode && encodeCard(item) === targetCode) return i;
+    }
+    return -1;
+  }
+
+  root.My9Core = {
+    MAX_CARDS: MAX_CARDS,
+    CODE_RE: CODE_RE,
+    UUID_RE: UUID_RE,
+    IMAGE_LAYOUTS: IMAGE_LAYOUTS,
+    encodeCard: encodeCard,
+    parseCardCodes: parseCardCodes,
+    buildBatchSearchQuery: buildBatchSearchQuery,
+    isAllowedDefaultLang: isAllowedDefaultLang,
+    buildUserSearchQuery: buildUserSearchQuery,
+    getCardImageUrl: getCardImageUrl,
+    getCardDisplayName: getCardDisplayName,
+    serializeCardForCache: serializeCardForCache,
+    validateCachedSelection: validateCachedSelection,
+    findCardSlotIndex: findCardSlotIndex
+  };
+})(typeof globalThis !== "undefined" ? globalThis : window);

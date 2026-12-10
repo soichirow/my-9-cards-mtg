@@ -1,7 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import worker, { parseCardCodes, buildBatchSearchQuery, detectOgLayout, resolvePageRoute } from "../src/worker.js";
+import worker, {
+  parseCardCodes,
+  buildBatchSearchQuery,
+  detectOgLayout,
+  resolvePageRoute,
+  LAYOUTS,
+  CSP_VALUE,
+} from "../src/worker.js";
+import "../core.js";
+import "../lang-en.js";
+
+const Core = globalThis.My9Core;
+const LangEn = globalThis.SITE_LANG;
 
 const read = (p) => readFileSync(p, "utf8");
 
@@ -11,6 +23,8 @@ test("既存URL維持: ルートに必須ファイルと日英・縦横テンプ
     "en.html",
     "2026.html",
     "2026-en.html",
+    "core.js",
+    "lang-en.js",
     "app.js",
     "style.css",
     "og-image.png",
@@ -226,4 +240,126 @@ test("全4ページにペアロンへのフッターリンクとPR表記付きAm
     assert.match(html, /rel="noopener sponsored"/, `${file} missing sponsored attribute on Amazon link`);
     assert.match(html, /class="promo-section"/, `${file} missing promo section`);
   }
+});
+
+test("core.js の純粋関数群が仕様どおりに動作する", () => {
+  assert.ok(Core, "globalThis.My9Core should be defined");
+  assert.equal(Core.MAX_CARDS, 9);
+
+  const bolt = {
+    id: "11111111-2222-3333-4444-555555555555",
+    oracle_id: "ora-bolt",
+    set: "lea",
+    collector_number: "161",
+    lang: "en",
+    name: "Lightning Bolt",
+    printed_name: "稲妻",
+    image_uris: { border_crop: "https://cards.scryfall.io/border_crop/bolt.jpg", normal: "https://cards.scryfall.io/normal/bolt.jpg" },
+  };
+  assert.equal(Core.encodeCard(bolt), "lea:161:en");
+  assert.equal(Core.encodeCard(null), "");
+
+  assert.deepEqual(
+    Core.parseCardCodes("lea:161:en, lea:161:en, bad/input, mh2:232★:ja"),
+    ["lea:161:en", "lea:161:en", "mh2:232★:ja"]
+  );
+  // 重複コードはバッチ検索クエリでは 1 回に集約される
+  assert.equal(
+    Core.buildBatchSearchQuery(["lea:161:en", "lea:161:en", "mh2:232★:ja"]),
+    '(set:lea cn:161 lang:en) OR (set:mh2 cn:"232★" lang:ja)'
+  );
+
+  // 検索クエリ組み立て（JA / EN / 2026 / 他言語）
+  assert.equal(
+    Core.buildUserSearchQuery({ query: "稲妻", includeAllLangs: false, isEnPage: false, filterYear: false, releaseYear: "" }),
+    "(lang:ja OR lang:en) 稲妻"
+  );
+  assert.equal(
+    Core.buildUserSearchQuery({ query: "Bolt", includeAllLangs: false, isEnPage: true, filterYear: true, releaseYear: "2026" }),
+    "lang:en year=2026 Bolt"
+  );
+  assert.equal(
+    Core.buildUserSearchQuery({ query: "Bolt", includeAllLangs: true, isEnPage: true, filterYear: false, releaseYear: "2026" }),
+    "Bolt"
+  );
+  assert.equal(Core.buildUserSearchQuery({ query: "   " }), "");
+
+  assert.equal(Core.isAllowedDefaultLang("ja", false), true);
+  assert.equal(Core.isAllowedDefaultLang("en", false), true);
+  assert.equal(Core.isAllowedDefaultLang("fr", false), false);
+  assert.equal(Core.isAllowedDefaultLang("ja", true), false);
+  assert.equal(Core.isAllowedDefaultLang("en", true), true);
+
+  // 画像 URL・表示名（通常 & 両面カード）
+  assert.equal(Core.getCardImageUrl(bolt), "https://cards.scryfall.io/border_crop/bolt.jpg");
+  assert.equal(Core.getCardDisplayName(bolt), "稲妻");
+
+  const dfc = {
+    name: "Delver of Secrets // Insectile Aberration",
+    card_faces: [
+      { printed_name: "秘密を掘り下げる者", image_uris: { border_crop: "https://cards.scryfall.io/border_crop/delver.jpg" } },
+    ],
+  };
+  assert.equal(Core.getCardImageUrl(dfc), "https://cards.scryfall.io/border_crop/delver.jpg");
+  assert.equal(Core.getCardDisplayName(dfc), "秘密を掘り下げる者");
+
+  // キャッシュシリアライズ & バリデーション
+  const cached = Core.serializeCardForCache(bolt);
+  assert.equal(cached.oracle_id, "ora-bolt");
+  assert.equal(cached.image_uris.border_crop, "https://cards.scryfall.io/border_crop/bolt.jpg");
+  const validSlots = [cached, null, null, null, null, null, null, null, null];
+  assert.equal(Core.validateCachedSelection(validSlots), validSlots);
+  assert.equal(Core.validateCachedSelection([null, null, null, null, null, null, null, null, null]), null);
+  assert.equal(Core.validateCachedSelection([cached]), null);
+
+  // 配置済みスロット検出（重複選択可でも案内表示用）
+  assert.equal(Core.findCardSlotIndex(validSlots, { oracle_id: "ora-bolt" }), 0);
+  assert.equal(Core.findCardSlotIndex(validSlots, { oracle_id: "other", name: "Black Lotus", set: "lea", collector_number: "232", lang: "en" }), -1);
+});
+
+test("lang-en.js と全4HTMLのスクリプト読み込み順が正しい", () => {
+  assert.ok(LangEn, "globalThis.SITE_LANG should be loaded from lang-en.js");
+  assert.equal(LangEn.versionsCount(1), "1 version");
+  assert.equal(LangEn.versionsCount(3), "3 versions");
+  assert.equal(LangEn.restoredAll(1), "Restored 1 card");
+  assert.equal(LangEn.restoredAll(9), "Restored 9 cards");
+  assert.equal(LangEn.inSlotBadge(2), "In slot #2");
+
+  for (const file of ["index.html", "2026.html"]) {
+    const html = read(file);
+    assert.ok(html.indexOf('<script src="core.js"></script>') !== -1, `${file} missing core.js`);
+    assert.ok(html.indexOf('<script src="core.js"></script>') < html.indexOf('<script src="app.js"></script>'), `${file} script order invalid`);
+  }
+  for (const file of ["en.html", "2026-en.html"]) {
+    const html = read(file);
+    const iCore = html.indexOf('<script src="core.js"></script>');
+    const iLang = html.indexOf('<script src="lang-en.js"></script>');
+    const iApp = html.indexOf('<script src="app.js"></script>');
+    assert.ok(iCore !== -1 && iLang !== -1 && iApp !== -1, `${file} missing core.js / lang-en.js / app.js`);
+    assert.ok(iCore < iLang && iLang < iApp, `${file} script order invalid`);
+  }
+});
+
+test("SSOT整合性: _headers の CSP と worker.js の CSP_VALUE が完全一致する", () => {
+  const headers = read("_headers");
+  const match = headers.match(/^\s*Content-Security-Policy:\s*(.+)$/m);
+  assert.ok(match, "_headers missing Content-Security-Policy");
+  assert.equal(match[1].trim(), CSP_VALUE);
+});
+
+test("SSOT整合性: core.js の IMAGE_LAYOUTS と worker.js の LAYOUTS の座標・サイズが完全一致する", () => {
+  for (const key of ["tall", "wide"]) {
+    for (const prop of ["width", "height", "cols", "cardW", "cardH", "gapX", "gapY", "left", "top"]) {
+      assert.equal(
+        Core.IMAGE_LAYOUTS[key][prop],
+        LAYOUTS[key][prop],
+        `Mismatch in layout ${key}.${prop}`
+      );
+    }
+  }
+});
+
+test("DOM安全性: app.js が innerHTML を使用していない", () => {
+  const appJs = read("app.js");
+  assert.doesNotMatch(appJs, /\.innerHTML\b/);
 });
