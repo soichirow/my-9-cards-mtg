@@ -65,7 +65,7 @@ test("SEOメタタグ: index.html の canonical / hreflang / OGP / JSON-LD / GA4
   assert.match(html, /googletagmanager\.com\/gtag\/js\?id=G-0VL077X91B/);
   assert.match(html, /<script src="analytics\.js" defer><\/script>/);
   assert.match(html, /ca-pub-3478445572654677/);
-  assert.doesNotMatch(html, /soichirow\.github\.io/);
+  assert.doesNotMatch(html, /soichirow\.github\.io\/my-9-cards-mtg/);
 
   const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   assert.ok(ldMatch, "JSON-LD missing");
@@ -85,7 +85,7 @@ test("SEOメタタグ: en.html の canonical / hreflang / OGP / JSON-LD / GA4 �
   assert.match(html, /<meta name="twitter:image" content="https:\/\/9cards\.so1ro\.com\/og-image-en\.png">/);
   assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
   assert.match(html, /googletagmanager\.com\/gtag\/js\?id=G-0VL077X91B/);
-  assert.doesNotMatch(html, /soichirow\.github\.io/);
+  assert.doesNotMatch(html, /soichirow\.github\.io\/my-9-cards-mtg/);
 
   const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
   assert.ok(ldMatch, "JSON-LD missing");
@@ -233,10 +233,12 @@ test("2026年版: ルート判定・SEOメタ・専用storageKey・専用フォ�
   assert.equal(await r2026En.text(), "EN_2026");
 });
 
-test("全4ページにペアロンへのフッターリンクとPR表記付きAmazonリンクがある", () => {
+test("全4ページにペアロン・EDHオタクカード一覧へのフッターリンクとPR表記付きAmazonリンクがある", () => {
   for (const file of ["index.html", "en.html", "2026.html", "2026-en.html"]) {
     const html = read(file);
     assert.match(html, /https:\/\/pearon\.so1ro\.com\//, `${file} missing Pearon link`);
+    assert.match(html, /https:\/\/soichirow\.github\.io\/edh-hareruya\//, `${file} missing EDH Otaku card link`);
+    assert.match(html, /https:\/\/link\.amazon\/B08zqgmBK/, `${file} missing Amazon PR link`);
     assert.match(html, /rel="noopener sponsored"/, `${file} missing sponsored attribute on Amazon link`);
     assert.match(html, /class="promo-section"/, `${file} missing promo section`);
   }
