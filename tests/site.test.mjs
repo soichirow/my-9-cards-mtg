@@ -137,11 +137,13 @@ test("wrangler.jsonc と _headers と .assetsignore の整合性", () => {
   assert.match(ignore, /^wrangler\.jsonc$/m);
 });
 
-test("SNSクローラー別のレイアウト自動判定: X/Bluesky は wide、Discord/LINE 等は tall", () => {
+test("SNSクローラー別のレイアウト自動判定: 縦長対応クライアント以外は wide を既定にする", () => {
   assert.equal(detectOgLayout("Twitterbot/1.0"), "wide");
   assert.equal(detectOgLayout("Mozilla/5.0 (compatible; Bluesky Cardyb/1.1)"), "wide");
   assert.equal(detectOgLayout("redditbot/1.0"), "wide");
   assert.equal(detectOgLayout("facebookexternalhit/1.1"), "wide");
+  assert.equal(detectOgLayout("WhatsApp/2.23"), "wide");
+  assert.equal(detectOgLayout(""), "wide");
   assert.equal(detectOgLayout("Mozilla/5.0 (compatible; Discordbot/2.0)"), "tall");
   assert.equal(detectOgLayout("Slackbot-LinkExpanding 1.0"), "tall");
   assert.equal(detectOgLayout("facebookexternalhit/1.1;line-poker/1.0 Line/10.0"), "tall");
@@ -204,11 +206,14 @@ test("2026年版: ルート判定・SEOメタ・専用storageKey・専用フォ�
   assert.match(ja, /<meta property="og:image" content="https:\/\/9cards\.so1ro\.com\/og-image-2026-ja\.png">/);
   assert.match(ja, /storageKey:\s*"my9cards_2026_ids"/);
   assert.match(ja, /id="yearFilterCheck"/);
+  assert.match(ja, /#2026年のマジック9枚 #My9MTGCards2026 #MTG/);
+  assert.doesNotMatch(ja, /shareText:.*#私を作ったマジック9枚/);
 
   const en = read("2026-en.html");
   assert.match(en, /<link rel="canonical" href="https:\/\/9cards\.so1ro\.com\/2026-en">/);
   assert.match(en, /<meta property="og:image" content="https:\/\/9cards\.so1ro\.com\/og-image-2026-en\.png">/);
   assert.match(en, /storageKey:\s*"my9cards_2026_ids"/);
+  assert.match(en, /#My9MTGCards2026 #2026年のマジック9枚 #MTG/);
 
   const fakeAssets = {
     async fetch(req) {
@@ -271,10 +276,26 @@ test("core.js の純粋関数群が仕様どおりに動作する", () => {
     '(set:lea cn:161 lang:en) OR (set:mh2 cn:"232★" lang:ja)'
   );
 
-  // 検索クエリ組み立て（JA / EN / 2026 / 他言語）
+  // 検索クエリ組み立て（JA / EN / 2026 / 他言語 / 日本語ルビ対応）
   assert.equal(
     Core.buildUserSearchQuery({ query: "稲妻", includeAllLangs: false, isEnPage: false, filterYear: false, releaseYear: "" }),
-    "(lang:ja OR lang:en) 稲妻"
+    "(lang:ja OR lang:en) name:/稲(?:（[^）]+）)?妻/"
+  );
+  assert.equal(
+    Core.buildUserSearchQuery({ query: "ウスロスの調査船", includeAllLangs: false, isEnPage: false, filterYear: false, releaseYear: "" }),
+    "(lang:ja OR lang:en) name:/ウスロスの調(?:（[^）]+）)?査(?:（[^）]+）)?船/"
+  );
+  assert.equal(
+    Core.buildUserSearchQuery({ query: "ウスロス　調査船", includeAllLangs: false, isEnPage: false, filterYear: false, releaseYear: "" }),
+    "(lang:ja OR lang:en) ウスロス name:/調(?:（[^）]+）)?査(?:（[^）]+）)?船/"
+  );
+  assert.equal(
+    Core.buildUserSearchQuery({ query: "t:creature 調査船", includeAllLangs: false, isEnPage: false, filterYear: false, releaseYear: "" }),
+    "(lang:ja OR lang:en) t:creature name:/調(?:（[^）]+）)?査(?:（[^）]+）)?船/"
+  );
+  assert.equal(
+    Core.getCardDisplayName({ name: "Uthros Research Craft", printed_name: "ウスロスの調（ちょう）査（さ）船（せん）" }),
+    "ウスロスの調査船"
   );
   assert.equal(
     Core.buildUserSearchQuery({ query: "Bolt", includeAllLangs: false, isEnPage: true, filterYear: true, releaseYear: "2026" }),
@@ -305,12 +326,14 @@ test("core.js の純粋関数群が仕様どおりに動作する", () => {
   assert.equal(Core.getCardImageUrl(dfc), "https://cards.scryfall.io/border_crop/delver.jpg");
   assert.equal(Core.getCardDisplayName(dfc), "秘密を掘り下げる者");
 
-  // キャッシュシリアライズ & バリデーション
+  // キャッシュシリアライズ & バリデーション（壊れた要素は null へサニタイズ）
   const cached = Core.serializeCardForCache(bolt);
   assert.equal(cached.oracle_id, "ora-bolt");
   assert.equal(cached.image_uris.border_crop, "https://cards.scryfall.io/border_crop/bolt.jpg");
   const validSlots = [cached, null, null, null, null, null, null, null, null];
-  assert.equal(Core.validateCachedSelection(validSlots), validSlots);
+  assert.deepEqual(Core.validateCachedSelection(validSlots), validSlots);
+  const dirtySlots = [cached, {}, "bad", { set: "lea" }, null, null, null, null, null];
+  assert.deepEqual(Core.validateCachedSelection(dirtySlots), validSlots);
   assert.equal(Core.validateCachedSelection([null, null, null, null, null, null, null, null, null]), null);
   assert.equal(Core.validateCachedSelection([cached]), null);
 
@@ -365,9 +388,9 @@ test("SSOT整合性: core.js の IMAGE_LAYOUTS と worker.js の LAYOUTS の座�
   }
 });
 
-test("DOM安全性: app.js が innerHTML を使用していない", () => {
+test("DOM安全性: app.js が危険な HTML 注入 API を使用していない", () => {
   const appJs = read("app.js");
-  assert.doesNotMatch(appJs, /\.innerHTML\b/);
+  assert.doesNotMatch(appJs, /\.innerHTML\b|\.outerHTML\b|insertAdjacentHTML|document\.write/);
 });
 
 test("色フィルタ: トグル・無色排他・クエリ生成（空欄+色/2026年対応）が正しい", () => {
@@ -428,4 +451,195 @@ test("エラー文の日本語化・ローカライズ: Scryfall生の英語エ�
   assert.match(en404, /No matching cards found/);
   const enNet = Core.formatNetworkError(true);
   assert.match(enNet, /Network error/);
+});
+
+test("動的OGP 9枚合成: Cloudflare Images の 1パス最大5枚制限に合わせて 5枚+4枚の2パスで合成する", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  const passDrawCounts = [];
+  const passFormats = [];
+
+  try {
+    globalThis.caches = {
+      default: {
+        async match() { return null; },
+        async put() {},
+      },
+    };
+    const nineCards = Array.from({ length: 9 }, (_, i) => ({
+      set: "lea",
+      collector_number: String(i + 1),
+      lang: "en",
+      image_uris: { border_crop: `https://cards.scryfall.io/border_crop/${i + 1}.jpg` },
+    }));
+    globalThis.fetch = async (url) => {
+      const s = String(url);
+      if (s.includes("api.scryfall.com/cards/search")) {
+        return new Response(JSON.stringify({ data: nineCards }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(new Uint8Array([1, 2, 3, 4]), {
+        status: 200,
+        headers: { "Content-Type": "image/jpeg" },
+      });
+    };
+
+    const fakeAssets = {
+      async fetch() {
+        return new Response(new Uint8Array([9, 9, 9]), {
+          status: 200,
+          headers: { "Content-Type": "image/png" },
+        });
+      },
+    };
+    const fakeImages = {
+      input() {
+        let draws = 0;
+        const pipe = {
+          transform() { return pipe; },
+          draw() { draws++; return pipe; },
+          async output(opts) {
+            passDrawCounts.push(draws);
+            passFormats.push(opts.format);
+            return {
+              response() {
+                return new Response(new Uint8Array([7, 7, 7]), {
+                  status: 200,
+                  headers: { "Content-Type": opts.format },
+                });
+              },
+            };
+          },
+        };
+        return pipe;
+      },
+    };
+
+    const raw = nineCards.map((c) => `${c.set}:${c.collector_number}:${c.lang}`).join(",");
+    const res = await worker.fetch(
+      new Request(`https://9cards.so1ro.com/api/og?theme=2026&lang=ja&layout=wide&c=${encodeURIComponent(raw)}`),
+      { ASSETS: fakeAssets, IMAGES: fakeImages }
+    );
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("content-type"), "image/jpeg");
+    assert.deepEqual(passDrawCounts, [5, 4]);
+    assert.deepEqual(passFormats, ["image/png", "image/jpeg"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.caches = originalCaches;
+  }
+});
+
+test("レビュー反映ガード: OR括弧包み・ふりがなコピペ・!構文・英語版日本語検索・大小文字コレクター番号", () => {
+  // OR を含む検索で色・年・言語の絞り込みが漏れない
+  assert.equal(
+    Core.buildUserSearchQuery({ query: "bolt or shock", colors: ["r"], includeAllLangs: false, isEnPage: true, filterYear: false, releaseYear: "" }),
+    "lang:en c>=r (bolt or shock)"
+  );
+  // 英語版ページでも日本語入力なら日英検索へ自動拡張
+  assert.equal(
+    Core.buildUserSearchQuery({ query: "稲妻", colors: [], includeAllLangs: false, isEnPage: true, filterYear: false, releaseYear: "" }),
+    "(lang:ja OR lang:en) name:/稲(?:（[^）]+）)?妻/"
+  );
+  // ルビ付きコピペ検索でも 404 にならない
+  assert.equal(
+    Core.expandJapaneseRubyQuery("ウスロスの調（ちょう）査（さ）船（せん）"),
+    "name:/ウスロスの調(?:（[^）]+）)?査(?:（[^）]+）)?船/"
+  );
+  // カタカナルビも除去
+  assert.equal(Core.stripJapaneseRuby("極（ギガ）限（MAX）"), "極限（MAX）");
+  assert.equal(Core.stripJapaneseRuby("極（ギガ）限（ゲン）"), "極限");
+  // !完全一致や引用句を壊さない
+  assert.equal(Core.expandJapaneseRubyQuery("!稲妻"), "!稲妻");
+  assert.equal(Core.expandJapaneseRubyQuery('"Black Lotus"'), '"Black Lotus"');
+  // core.js と worker.js のコードパース・クエリ生成が完全一致（重複除去・大文字コレクター番号含む）
+  const sample = "plst:CLB-662:en, plst:clb-662:en, lea:161:en";
+  assert.deepEqual(Core.parseCardCodes(sample), parseCardCodes(sample));
+  assert.equal(
+    Core.buildBatchSearchQuery(Core.parseCardCodes(sample)),
+    buildBatchSearchQuery(parseCardCodes(sample))
+  );
+});
+
+test("レビュー反映ガード: 部分欠けOGPは長期キャッシュせず、POSTは405、全4HTMLのキャッシュバスターとJSON-LDが整合する", async () => {
+  // POST /api/og -> 405
+  const postRes = await worker.fetch(
+    new Request("https://9cards.so1ro.com/api/og?c=lea:161:en", { method: "POST" }),
+    { ASSETS: { async fetch() { return new Response("", { status: 404 }); } } }
+  );
+  assert.equal(postRes.status, 405);
+
+  // 一部カード画像取得失敗時は cache.put せず max-age=300 になる
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  let putCalls = 0;
+  try {
+    globalThis.caches = {
+      default: {
+        async match() { return null; },
+        async put() { putCalls++; },
+      },
+    };
+    globalThis.fetch = async (url) => {
+      const s = String(url);
+      if (s.includes("api.scryfall.com/cards/search")) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              { set: "plst", collector_number: "CLB-662", lang: "en", image_uris: { border_crop: "https://cards.scryfall.io/ok.jpg" } },
+              { set: "lea", collector_number: "161", lang: "en", image_uris: { border_crop: "https://cards.scryfall.io/fail.jpg" } },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (s.includes("fail.jpg")) return new Response("err", { status: 500 });
+      return new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { "Content-Type": "image/jpeg" } });
+    };
+    const fakeAssets = { async fetch() { return new Response(new Uint8Array([9, 9]), { status: 200, headers: { "Content-Type": "image/png" } }); } };
+    const fakeImages = {
+      input() {
+        const pipe = {
+          transform() { return pipe; },
+          draw() { return pipe; },
+          async output(opts) {
+            return { response: () => new Response(new Uint8Array([7]), { status: 200, headers: { "Content-Type": opts.format } }) };
+          },
+        };
+        return pipe;
+      },
+    };
+    const res = await worker.fetch(
+      new Request("https://9cards.so1ro.com/api/og?lang=ja&layout=wide&c=plst:clb-662:en,lea:161:en"),
+      { ASSETS: fakeAssets, IMAGES: fakeImages },
+      { waitUntil(p) { return p; } }
+    );
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("cache-control"), "public, max-age=300");
+    assert.equal(res.headers.get("x-og-partial"), "1/2");
+    assert.equal(putCalls, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+    globalThis.caches = originalCaches;
+  }
+
+  // 全4HTML のキャッシュバスター統一 & 2026 JSON-LD 妥当性
+  const versions = new Set();
+  for (const file of ["index.html", "2026.html", "en.html", "2026-en.html"]) {
+    const html = read(file);
+    const mCss = html.match(/href="style\.css\?v=([^"]+)"/);
+    const mApp = html.match(/src="app\.js\?v=([^"]+)"/);
+    const mCore = html.match(/src="core\.js\?v=([^"]+)"/);
+    assert.ok(mCss && mApp && mCore, `${file} missing versioned assets`);
+    assert.equal(mCss[1], mApp[1], `${file} css/app version mismatch`);
+    assert.equal(mCore[1], mApp[1], `${file} core/app version mismatch`);
+    versions.add(mApp[1]);
+
+    const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+    assert.ok(ldMatch, `${file} missing JSON-LD`);
+    assert.doesNotThrow(() => JSON.parse(ldMatch[1]), `${file} invalid JSON-LD`);
+  }
+  assert.equal(versions.size, 1, "All 4 HTML files must share the same cache-buster version");
 });

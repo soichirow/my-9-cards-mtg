@@ -31,10 +31,10 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🃏</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://api.scryfall.com">
-<link rel="preconnect" href="https://cards.scryfall.io">
+<link rel="preconnect" href="https://api.scryfall.com" crossorigin>
+<link rel="preconnect" href="https://cards.scryfall.io" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261212b">
+<link rel="stylesheet" href="style.css?v=20261212d">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-0VL077X91B"></script>
 <script src="analytics.js" defer></script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3478445572654677" crossorigin="anonymous"></script>
@@ -101,7 +101,7 @@
           "name": "スマートフォンでも3×3画像を保存できますか？",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "はい。「画像で保存」ボタンを押すと、対応端末ではOSの共有シートから写真保存やSNS投稿ができ、PCではPNGファイルとしてダウンロードされます。"
+            "text": "はい。「画像プレビュー・保存」ボタンを押すと、対応端末ではOSの共有シートから写真保存やSNS投稿ができ、PCではPNGファイルとしてダウンロードされます。"
           }
         }
       ]
@@ -131,9 +131,9 @@
   <!-- Status -->
   <div class="status-bar">
     <span class="count-label"><span id="countLabel">0</span> / 9 選択済み</span>
-    <span class="count-hint" id="warn"></span>
+    <span class="count-hint" id="warn" aria-live="polite"></span>
   </div>
-  <div class="restore-status" id="restoreStatus"></div>
+  <div class="restore-status" id="restoreStatus" aria-live="polite"></div>
 
   <!-- Actions -->
   <div class="actions">
@@ -176,7 +176,7 @@
       <li>空いているスロットをタップして検索モーダルを開く</li>
       <li>日本語または英語でカード名を検索し、お気に入りの1枚を追加</li>
       <li>「他Ver」で別イラスト・旧枠・別セットに変更、ドラッグ＆ドロップで並び替え</li>
-      <li>「画像で保存」や「X / Bluesky / Redditで共有」「リンクをコピー」で発信</li>
+      <li>「画像プレビュー・保存」や「X / Bluesky / Redditで共有」「リンクをコピー」で発信</li>
     </ol>
 
     <h3>よくある質問</h3>
@@ -195,7 +195,7 @@
       </details>
       <details class="faq-item">
         <summary>スマートフォンでも画像を保存できますか？</summary>
-        <p>はい。「画像で保存」を押すと、スマホでは共有シートから写真保存やSNS投稿、PCではPNGファイルとしてダウンロードできます。</p>
+        <p>はい。「画像プレビュー・保存」を押すと、縦長 3×3 と横長 5+4 を切り替えてプレビューでき、スマホでは共有シートから写真保存やSNS投稿、PCではPNGファイルとしてダウンロードできます。</p>
       </details>
     </div>
   </section>
@@ -214,14 +214,14 @@
 
 <!-- Search Modal -->
 <div class="modal-overlay" id="modalOverlay">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-header">
       <span class="modal-title" id="modalTitle">カードを検索</span>
-      <button class="modal-close" id="modalClose" aria-label="閉じる">&times;</button>
+      <button type="button" class="modal-close" id="modalClose" aria-label="閉じる">&times;</button>
     </div>
     <div class="modal-search">
-      <input type="text" id="searchInput" placeholder="カード名を入力（例: 稲妻、Black Lotus）">
-      <button id="searchBtn">検索</button>
+      <input type="text" id="searchInput" aria-label="カード名を検索" placeholder="カード名を入力（例: 稲妻、Black Lotus）">
+      <button type="button" id="searchBtn">検索</button>
     </div>
     <div class="modal-colors" id="colorFilter" role="group" aria-label="色で絞り込み">
       <button type="button" class="color-chip color-w" data-color="w" aria-pressed="false"><img class="mana-icon" src="https://svgs.scryfall.io/card-symbols/W.svg" alt="" width="16" height="16">白</button>
@@ -229,17 +229,17 @@
       <button type="button" class="color-chip color-b" data-color="b" aria-pressed="false"><img class="mana-icon" src="https://svgs.scryfall.io/card-symbols/B.svg" alt="" width="16" height="16">黒</button>
       <button type="button" class="color-chip color-r" data-color="r" aria-pressed="false"><img class="mana-icon" src="https://svgs.scryfall.io/card-symbols/R.svg" alt="" width="16" height="16">赤</button>
       <button type="button" class="color-chip color-g" data-color="g" aria-pressed="false"><img class="mana-icon" src="https://svgs.scryfall.io/card-symbols/G.svg" alt="" width="16" height="16">緑</button>
-      <button type="button" class="color-chip color-c" data-color="c" aria-pressed="false"><img class="mana-icon" src="https://svgs.scryfall.io/card-symbols/C.svg" alt="" width="16" height="16">無</button>
+      <button type="button" class="color-chip color-c" data-color="c" aria-pressed="false" aria-label="無色"><img class="mana-icon" src="https://svgs.scryfall.io/card-symbols/C.svg" alt="" width="16" height="16">無</button>
     </div>
     <div class="modal-options">
       <label class="option-label"><input type="checkbox" id="allLangCheck"> 日本語・英語以外のカードも表示</label>
     </div>
-    <div class="modal-status" id="status"></div>
+    <div class="modal-status" id="status" aria-live="polite"></div>
     <div class="modal-results" id="results"></div>
   </div>
 </div>
 
-<script src="core.js?v=20261212b"></script>
-<script src="app.js?v=20261212b"></script>
+<script src="core.js?v=20261212d"></script>
+<script src="app.js?v=20261212d"></script>
 </body>
 </html>

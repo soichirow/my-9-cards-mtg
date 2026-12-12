@@ -31,10 +31,10 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🃏</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://api.scryfall.com">
-<link rel="preconnect" href="https://cards.scryfall.io">
+<link rel="preconnect" href="https://api.scryfall.com" crossorigin>
+<link rel="preconnect" href="https://cards.scryfall.io" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261212b">
+<link rel="stylesheet" href="style.css?v=20261212d">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-0VL077X91B"></script>
 <script src="analytics.js" defer></script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3478445572654677" crossorigin="anonymous"></script>
@@ -115,9 +115,9 @@
   <!-- Status -->
   <div class="status-bar">
     <span class="count-label"><span id="countLabel">0</span> / 9 selected</span>
-    <span class="count-hint" id="warn"></span>
+    <span class="count-hint" id="warn" aria-live="polite"></span>
   </div>
-  <div class="restore-status" id="restoreStatus"></div>
+  <div class="restore-status" id="restoreStatus" aria-live="polite"></div>
 
   <!-- Actions -->
   <div class="actions">
@@ -190,14 +190,14 @@
 
 <!-- Search Modal -->
 <div class="modal-overlay" id="modalOverlay">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-header">
       <span class="modal-title" id="modalTitle">Search Cards</span>
-      <button class="modal-close" id="modalClose" aria-label="Close">&times;</button>
+      <button type="button" class="modal-close" id="modalClose" aria-label="Close">&times;</button>
     </div>
     <div class="modal-search">
-      <input type="text" id="searchInput" placeholder="Enter card name (e.g. Lightning Bolt, Black Lotus)">
-      <button id="searchBtn">Search</button>
+      <input type="text" id="searchInput" aria-label="Search cards by name" placeholder="Enter card name (e.g. Lightning Bolt, Black Lotus)">
+      <button type="button" id="searchBtn">Search</button>
     </div>
     <div class="modal-colors" id="colorFilter" role="group" aria-label="Filter by color">
       <button type="button" class="color-chip color-w" data-color="w" aria-pressed="false" aria-label="White"><img class="mana-icon" src="https://svgs.scryfall.io/card-symbols/W.svg" alt="" width="16" height="16">W</button>
@@ -211,13 +211,13 @@
       <label class="option-label"><input type="checkbox" id="yearFilterCheck"> 2026 releases only</label>
       <label class="option-label"><input type="checkbox" id="allLangCheck"> Show cards in other languages</label>
     </div>
-    <div class="modal-status" id="status"></div>
+    <div class="modal-status" id="status" aria-live="polite"></div>
     <div class="modal-results" id="results"></div>
   </div>
 </div>
 
-<script src="core.js?v=20261212b"></script>
-<script src="lang-en.js?v=20261212b"></script>
+<script src="core.js?v=20261212d"></script>
+<script src="lang-en.js?v=20261212d"></script>
 <script>
 window.SITE_CONFIG = {
   theme: "2026",
@@ -226,10 +226,10 @@ window.SITE_CONFIG = {
   releaseYear: "2026"
 };
 Object.assign(window.SITE_LANG, {
-  shareText: function (url) { return "My 9 MTG Cards of 2026\n#My9MTGCards2026 #My9MTGCards #MTG\n" + url; },
+  shareText: function (url) { return "My 9 MTG Cards of 2026\n#My9MTGCards2026 #2026年のマジック9枚 #MTG\n" + url; },
   imageTitle: "My 9 MTG Cards of 2026"
 });
 </script>
-<script src="app.js?v=20261212b"></script>
+<script src="app.js?v=20261212d"></script>
 </body>
 </html>

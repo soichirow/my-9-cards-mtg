@@ -2,7 +2,7 @@
   "use strict";
 
   var MAX_CARDS = 9;
-  var CODE_RE = /^[a-z0-9]{2,10}:[a-zA-Z0-9★†☆\-]+:[a-z]{2,5}$/;
+  var CODE_RE = /^[a-z0-9]{2,10}:[a-zA-Z0-9★†☆\-]+:[a-z]{2,5}$/i;
   var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   var IMAGE_LAYOUTS = {
@@ -46,22 +46,27 @@
       .slice(0, MAX_CARDS);
   }
 
+  function normalizeCardCodeKey(code) {
+    if (!code || typeof code !== "string") return "";
+    return code.trim().toLowerCase();
+  }
+
   function buildBatchSearchQuery(codes) {
     if (!Array.isArray(codes)) return "";
     var seen = Object.create(null);
     return codes
       .filter(function (code) {
         if (!CODE_RE.test(code)) return false;
-        var norm = code.toLowerCase();
+        var norm = normalizeCardCodeKey(code);
         if (seen[norm]) return false;
         seen[norm] = true;
         return true;
       })
       .map(function (code) {
         var parts = code.split(":");
-        var set = parts[0];
+        var set = parts[0].toLowerCase();
         var num = parts[1];
-        var lang = parts[2];
+        var lang = parts[2].toLowerCase();
         var cnToken = /^[a-zA-Z0-9]+$/.test(num) ? ("cn:" + num) : ('cn:"' + num + '"');
         return "(set:" + set + " " + cnToken + " lang:" + lang + ")";
       })
@@ -97,14 +102,39 @@
     return COLOR_ORDER.filter(function (c) { return next.indexOf(c) !== -1; });
   }
 
+  var JAPANESE_CHAR_RE = /[ぁ-ゖァ-ヺ\u4e00-\u9fff々〆ヵヶ]/;
+
+  function stripJapaneseRuby(text) {
+    if (!text || typeof text !== "string") return "";
+    return text.replace(/（[ぁ-ゖァ-ヶーゝゞ]+）/g, "");
+  }
+
+  function expandJapaneseRubyQuery(rawQuery) {
+    var trimmed = typeof rawQuery === "string" ? stripJapaneseRuby(rawQuery).trim() : "";
+    if (!trimmed) return "";
+    // 引用符ブロック ("...") はそのまま保持し、それ以外を空白分割
+    var tokens = trimmed.match(/"[^"]*"|[^\s\u3000]+/g) || [];
+    return tokens.map(function (tok) {
+      if (tok.charAt(0) === '"') return tok;
+      if (/[:=<>/"'()（）]/.test(tok) || tok.charAt(0) === "-" || tok.charAt(0) === "!") return tok;
+      if (!/[\u4e00-\u9fff々〆ヵヶ]/.test(tok)) return tok;
+      var escaped = tok.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+      var withRuby = escaped.replace(/([\u4e00-\u9fff々〆ヵヶ])(?=.)/g, "$1(?:（[^）]+）)?");
+      if (withRuby === escaped) return tok;
+      return "name:/" + withRuby + "/";
+    }).join(" ");
+  }
+
   function buildUserSearchQuery(opts) {
-    var query = (opts && typeof opts.query === "string") ? opts.query.trim() : "";
+    var rawQuery = (opts && typeof opts.query === "string") ? opts.query.trim() : "";
+    var query = expandJapaneseRubyQuery(rawQuery);
     var colors = normalizeSelectedColors(opts && opts.colors, "");
     var hasYearFilter = Boolean(opts && opts.filterYear && opts.releaseYear);
     if (!query && colors.length === 0 && !hasYearFilter) return "";
     var parts = [];
     if (!opts || !opts.includeAllLangs) {
-      parts.push(opts && opts.isEnPage ? "lang:en" : "(lang:ja OR lang:en)");
+      var hasJapanese = JAPANESE_CHAR_RE.test(rawQuery);
+      parts.push((opts && opts.isEnPage && !hasJapanese) ? "lang:en" : "(lang:ja OR lang:en)");
     }
     if (hasYearFilter) {
       parts.push("year=" + opts.releaseYear);
@@ -117,7 +147,12 @@
       }
     }
     if (query) {
-      parts.push(query);
+      // ユーザーが OR を含むクエリを書いた場合に色・年・言語フィルタが漏れないよう括弧で包む
+      if (/\bor\b/i.test(query)) {
+        parts.push("(" + query + ")");
+      } else {
+        parts.push(query);
+      }
     }
     return parts.join(" ");
   }
@@ -167,11 +202,23 @@
     return null;
   }
 
+  function getCardThumbUrl(card) {
+    if (!card) return null;
+    if (card.image_uris) {
+      return card.image_uris.small || card.image_uris.border_crop || card.image_uris.normal || null;
+    }
+    if (card.card_faces && card.card_faces[0] && card.card_faces[0].image_uris) {
+      var faceUris = card.card_faces[0].image_uris;
+      return faceUris.small || faceUris.border_crop || faceUris.normal || null;
+    }
+    return null;
+  }
+
   function getCardDisplayName(card) {
     if (!card) return "";
-    if (card.printed_name) return card.printed_name;
+    if (card.printed_name) return stripJapaneseRuby(card.printed_name);
     if (card.card_faces && card.card_faces[0] && card.card_faces[0].printed_name) {
-      return card.card_faces[0].printed_name;
+      return stripJapaneseRuby(card.card_faces[0].printed_name);
     }
     return card.name || "";
   }
@@ -213,10 +260,20 @@
 
   function validateCachedSelection(parsed) {
     if (!Array.isArray(parsed) || parsed.length !== MAX_CARDS) return null;
-    var hasAny = parsed.some(function (c) {
-      return Boolean(c && typeof c === "object" && c.set && c.collector_number);
+    var sanitized = parsed.map(function (c) {
+      if (
+        c &&
+        typeof c === "object" &&
+        typeof c.set === "string" && c.set &&
+        typeof c.collector_number === "string" && c.collector_number &&
+        typeof c.lang === "string" && c.lang
+      ) {
+        return c;
+      }
+      return null;
     });
-    return hasAny ? parsed : null;
+    var hasAny = sanitized.some(Boolean);
+    return hasAny ? sanitized : null;
   }
 
   function findCardSlotIndex(selected, card) {
@@ -238,14 +295,18 @@
     UUID_RE: UUID_RE,
     IMAGE_LAYOUTS: IMAGE_LAYOUTS,
     encodeCard: encodeCard,
+    normalizeCardCodeKey: normalizeCardCodeKey,
     parseCardCodes: parseCardCodes,
     buildBatchSearchQuery: buildBatchSearchQuery,
     isAllowedDefaultLang: isAllowedDefaultLang,
     normalizeSelectedColors: normalizeSelectedColors,
+    expandJapaneseRubyQuery: expandJapaneseRubyQuery,
+    stripJapaneseRuby: stripJapaneseRuby,
     buildUserSearchQuery: buildUserSearchQuery,
     formatSearchHttpError: formatSearchHttpError,
     formatNetworkError: formatNetworkError,
     getCardImageUrl: getCardImageUrl,
+    getCardThumbUrl: getCardThumbUrl,
     getCardDisplayName: getCardDisplayName,
     serializeCardForCache: serializeCardForCache,
     validateCachedSelection: validateCachedSelection,

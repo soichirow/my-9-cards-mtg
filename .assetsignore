@@ -4,6 +4,11 @@
 .assetsignore
 .DS_Store
 .wrangler
+.claude
+.env
+.env.*
+.dev.vars
+.dev.vars.*
 AGENTS.md
 CLAUDE.md
 README.md

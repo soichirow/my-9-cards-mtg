@@ -11,6 +11,14 @@
  * 5. デプロイ URL を app.js の GAS_ENDPOINT にセット
  */
 
+function sanitizeCell_(value, maxLen) {
+  var str = String(value == null ? "" : value).trim().slice(0, maxLen || 200);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    return "'" + str;
+  }
+  return str;
+}
+
 function doPost(e) {
   try {
     var data = JSON.parse(e.postData.contents);
@@ -28,11 +36,13 @@ function doPost(e) {
     }
 
     var timestamp = Utilities.formatDate(new Date(), "Asia/Tokyo", "yyyy-MM-dd HH:mm:ss");
-    var lang = data.lang || "unknown";
-    var platform = data.platform || "unknown";
-    var url = data.url || "";
-    var cards = data.cards || [];
-    var cardsSummary = cards.join(", ");
+    var lang = sanitizeCell_(data.lang || "unknown", 32);
+    var platform = sanitizeCell_(data.platform || "unknown", 32);
+    var rawUrl = typeof data.url === "string" && /^https?:\/\//i.test(data.url) ? data.url : "";
+    var url = sanitizeCell_(rawUrl, 500);
+    var rawCards = Array.isArray(data.cards) ? data.cards.slice(0, 9) : [];
+    var cards = rawCards.map(function (c) { return sanitizeCell_(c, 120); });
+    var cardsSummary = sanitizeCell_(cards.join(", "), 1200);
 
     var row = [timestamp, lang, platform, url, cardsSummary];
     for (var i = 0; i < 9; i++) {
@@ -44,7 +54,7 @@ function doPost(e) {
     return ContentService.createTextOutput(JSON.stringify({ status: "ok" }))
       .setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.message }))
+    return ContentService.createTextOutput(JSON.stringify({ status: "error", message: "invalid request" }))
       .setMimeType(ContentService.MimeType.JSON);
   }
 }
