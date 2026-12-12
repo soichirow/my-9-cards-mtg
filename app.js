@@ -233,15 +233,23 @@
     return Core.encodeCard(card);
   }
 
-  function buildShareUrl() {
-    var url = new URL(location.href);
-    url.search = "";
-    url.hash = "";
+  function getCanonicalHref() {
+    var link = document.querySelector('link[rel="canonical"]');
+    return link ? link.href : "";
+  }
+
+  function buildLocalUrl() {
     var codes = selected.filter(Boolean).map(encodeCard);
-    if (codes.length > 0) {
-      url.searchParams.set("c", codes.join(","));
-    }
-    return url.toString();
+    return Core.buildLocalUrl(location.href, codes);
+  }
+
+  function buildShareUrl() {
+    var codes = selected.filter(Boolean).map(encodeCard);
+    return Core.buildShareUrl({
+      currentHref: location.href,
+      canonicalHref: getCanonicalHref(),
+      codes: codes
+    });
   }
 
   function getSavedCodesNormalized() {
@@ -323,7 +331,7 @@
     if (hasInitialized) {
       // 未編集かつ空のままの初期表示時は utm/gclid 等の流入パラメータを消さない
       if (userEdited || filledCount() > 0 || new URLSearchParams(location.search).has("c") || new URLSearchParams(location.search).has("ids")) {
-        history.replaceState(null, "", buildShareUrl());
+        history.replaceState(null, "", buildLocalUrl());
       }
     }
     saveDraftToStorage();

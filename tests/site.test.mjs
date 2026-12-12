@@ -643,3 +643,75 @@ test("レビュー反映ガード: 部分欠けOGPは長期キャッシュせず
   }
   assert.equal(versions.size, 1, "All 4 HTML files must share the same cache-buster version");
 });
+
+test("共有URL正規化: GitHub Pages版から共有しても9cards.so1ro.comの動的OGP対応URLになり、replaceState用ローカルURLは同一オリジンを維持する", () => {
+  const codes = ["lea:161:en", "mh2:232:ja"];
+
+  // GitHub Pages -> 9cards.so1ro.com canonical
+  assert.equal(
+    Core.buildShareUrl({
+      currentHref: "https://soichirow.github.io/my-9-cards-mtg/?utm_source=x",
+      canonicalHref: "https://9cards.so1ro.com/",
+      codes,
+    }),
+    "https://9cards.so1ro.com/?c=lea%3A161%3Aen%2Cmh2%3A232%3Aja"
+  );
+  assert.equal(
+    Core.buildShareUrl({
+      currentHref: "https://soichirow.github.io/my-9-cards-mtg/en.html",
+      canonicalHref: "https://9cards.so1ro.com/en",
+      codes,
+    }),
+    "https://9cards.so1ro.com/en?c=lea%3A161%3Aen%2Cmh2%3A232%3Aja"
+  );
+  assert.equal(
+    Core.buildShareUrl({
+      currentHref: "https://soichirow.github.io/my-9-cards-mtg/2026.html",
+      canonicalHref: "https://9cards.so1ro.com/2026",
+      codes,
+    }),
+    "https://9cards.so1ro.com/2026?c=lea%3A161%3Aen%2Cmh2%3A232%3Aja"
+  );
+  assert.equal(
+    Core.buildShareUrl({
+      currentHref: "https://soichirow.github.io/my-9-cards-mtg/2026-en.html",
+      canonicalHref: "https://9cards.so1ro.com/2026-en",
+      codes,
+    }),
+    "https://9cards.so1ro.com/2026-en?c=lea%3A161%3Aen%2Cmh2%3A232%3Aja"
+  );
+
+  // 9cards.so1ro.com の .html 付きアクセスもクリーンURLへ正規化
+  assert.equal(
+    Core.buildShareUrl({
+      currentHref: "https://9cards.so1ro.com/en.html",
+      canonicalHref: "https://9cards.so1ro.com/en",
+      codes,
+    }),
+    "https://9cards.so1ro.com/en?c=lea%3A161%3Aen%2Cmh2%3A232%3Aja"
+  );
+
+  // ローカル開発・ステージング環境はそのまま維持
+  assert.equal(
+    Core.buildShareUrl({
+      currentHref: "http://127.0.0.1:8787/2026.html",
+      canonicalHref: "https://9cards.so1ro.com/2026",
+      codes,
+    }),
+    "http://127.0.0.1:8787/2026.html?c=lea%3A161%3Aen%2Cmh2%3A232%3Aja"
+  );
+
+  // history.replaceState 用は常に同一オリジン維持（SecurityError防止）
+  assert.equal(
+    Core.buildLocalUrl("https://soichirow.github.io/my-9-cards-mtg/2026.html#top", codes),
+    "https://soichirow.github.io/my-9-cards-mtg/2026.html?c=lea%3A161%3Aen%2Cmh2%3A232%3Aja"
+  );
+  assert.equal(
+    Core.buildLocalUrl("https://soichirow.github.io/my-9-cards-mtg/?c=old", []),
+    "https://soichirow.github.io/my-9-cards-mtg/"
+  );
+
+  // app.js は replaceState に buildLocalUrl を使っている
+  const appJs = read("app.js");
+  assert.match(appJs, /history\.replaceState\(null,\s*"",\s*buildLocalUrl\(\)\)/);
+});

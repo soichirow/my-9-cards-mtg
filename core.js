@@ -289,6 +289,41 @@
     return -1;
   }
 
+  var CANONICAL_SHARE_HOSTS = {
+    "soichirow.github.io": true,
+    "9cards.so1ro.com": true
+  };
+
+  function buildLocalUrl(currentHref, codes) {
+    var url = new URL(currentHref);
+    url.search = "";
+    url.hash = "";
+    if (Array.isArray(codes) && codes.length > 0) {
+      url.searchParams.set("c", codes.join(","));
+    }
+    return url.toString();
+  }
+
+  function buildShareUrl(opts) {
+    opts = opts || {};
+    var currentHref = opts.currentHref || "";
+    var canonicalHref = opts.canonicalHref || "";
+    var codes = Array.isArray(opts.codes) ? opts.codes : [];
+    var baseHref = currentHref;
+    try {
+      var cur = new URL(currentHref);
+      if (CANONICAL_SHARE_HOSTS[cur.hostname.toLowerCase()] && canonicalHref) {
+        var can = new URL(canonicalHref);
+        if (can.protocol === "https:") {
+          baseHref = can.toString();
+        }
+      }
+    } catch (e) {
+      // fallback to currentHref
+    }
+    return buildLocalUrl(baseHref, codes);
+  }
+
   root.My9Core = {
     MAX_CARDS: MAX_CARDS,
     CODE_RE: CODE_RE,
@@ -310,6 +345,8 @@
     getCardDisplayName: getCardDisplayName,
     serializeCardForCache: serializeCardForCache,
     validateCachedSelection: validateCachedSelection,
-    findCardSlotIndex: findCardSlotIndex
+    findCardSlotIndex: findCardSlotIndex,
+    buildLocalUrl: buildLocalUrl,
+    buildShareUrl: buildShareUrl
   };
 })(typeof globalThis !== "undefined" ? globalThis : window);
