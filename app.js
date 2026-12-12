@@ -26,7 +26,7 @@
     noImage: "画像なし",
     closeLabel: "閉じる",
     retry: "再試行",
-    imageIncompleteWarn: "一部のカード画像を読み込めませんでした。通信状態を確認して再度お試しください。",
+    imageIncompleteWarn: "一部のカード画像を読み込めませんでした。通信状態を確認してプレビューを開き直してください。",
     add: "追加",
     inSlotBadge: function (n) { return "スロット#" + n + "に配置中"; },
     verOpen: "▲ 他Ver",
@@ -54,12 +54,12 @@
     generating: "生成中...",
     shared: "共有しました！",
     sharedWithImage: "画像とURLを共有しました！",
-    imageCopiedForPost: "画像をコピーしました！投稿欄で Ctrl+V / Cmd+V で貼り付けできます",
-    imageSavedForPost: "画像を保存しました！投稿欄に添付してシェアしてください",
+    imageCopiedForPost: "画像をコピーしました！投稿欄に Ctrl+V / Cmd+V で貼り付けできます。",
+    imageSavedForPost: "画像を保存しました！投稿欄に添付してシェアしてください。",
     openPostComposer: "投稿画面を開く",
     imageSaved: "画像を保存しました！",
     imageCopied: "画像をコピーしました！",
-    imageCopyFailed: "画像のコピーに対応していない環境です。保存ボタンをお使いください。",
+    imageCopyFailed: "画像のコピーに対応していない環境です。「画像を保存」をお使いください。",
     imageError: function () { return "画像の生成に失敗しました。時間をおいてもう一度お試しください。"; },
     saveAsImage: "画像プレビュー・保存",
     previewTitle: "画像プレビュー・保存",
@@ -68,7 +68,7 @@
     downloadImage: "画像を保存",
     copyImage: "画像をコピー",
     previewGenerating: "画像を生成中...",
-    previewHint: "スマホは画像を長押ししても保存できます",
+    previewHint: "スマホは「画像を保存」（共有シート）または画像の長押しで保存できます",
     searchError: function (msg) { return "検索エラー: " + msg; },
     selectedLabel: "選択済み",
     langFilterLabel: "日本語・英語以外のカードも表示"
@@ -1818,7 +1818,7 @@
     var imgEl = document.createElement("img");
     imgEl.className = "preview-img";
     imgEl.id = "previewImg";
-    imgEl.alt = "";
+    imgEl.alt = T.imageTitle;
     imgEl.hidden = true;
     stage.appendChild(loadingEl);
     stage.appendChild(imgEl);

@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>My 9 MTG Cards of 2026 | Magic: The Gathering Year in Review 3x3 Maker</title>
-<meta name="description" content="Pick the 9 Magic: The Gathering (MTG) cards that defined your 2026 and share them as a 3x3 PNG image or link. Filter by 2026 releases or search all cards in English and Japanese.">
+<title>My 9 MTG Cards of 2026 | MTG 3x3 Grid Maker</title>
+<meta name="description" content="Pick the 9 Magic: The Gathering (MTG) cards that defined your 2026 and share a 3x3 image or link. Filter by 2026 releases or search all MTG sets.">
 <meta name="robots" content="index,follow">
 <meta name="theme-color" content="#eef2ff">
 <link rel="canonical" href="https://9cards.so1ro.com/2026-en">
@@ -12,7 +12,7 @@
 <link rel="alternate" hreflang="en" href="https://9cards.so1ro.com/2026-en">
 <link rel="alternate" hreflang="x-default" href="https://9cards.so1ro.com/2026">
 <meta property="og:site_name" content="My 9 MTG Cards of 2026">
-<meta property="og:title" content="My 9 MTG Cards of 2026 | MTG Year in Review 3x3 Maker">
+<meta property="og:title" content="My 9 MTG Cards of 2026 | MTG 3x3 Grid Maker">
 <meta property="og:description" content="Pick the 9 Magic: The Gathering cards that defined your 2026 and share them as a 3x3 image or URL.">
 <meta property="og:url" content="https://9cards.so1ro.com/2026-en">
 <meta property="og:type" content="website">
@@ -25,7 +25,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:site" content="@black777cat">
 <meta name="twitter:creator" content="@black777cat">
-<meta name="twitter:title" content="My 9 MTG Cards of 2026 | MTG Year in Review 3x3 Maker">
+<meta name="twitter:title" content="My 9 MTG Cards of 2026 | MTG 3x3 Grid Maker">
 <meta name="twitter:description" content="Pick the 9 Magic: The Gathering cards that defined your 2026 and share them as a 3x3 image or URL.">
 <meta name="twitter:image" content="https://9cards.so1ro.com/og-image-2026-en.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🃏</text></svg>">
@@ -34,7 +34,7 @@
 <link rel="preconnect" href="https://api.scryfall.com" crossorigin>
 <link rel="preconnect" href="https://cards.scryfall.io" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261212d">
+<link rel="stylesheet" href="style.css?v=20261213a">
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-0VL077X91B"></script>
 <script src="analytics.js" defer></script>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3478445572654677" crossorigin="anonymous"></script>
@@ -74,10 +74,10 @@
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "Can I pick cards printed before 2026?",
+          "name": "Can I pick cards released before 2026?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Yes. By default all cards are searchable so you can include older favorites you played heavily in 2026. Toggle '2026 releases only' in the search modal when you want to browse only new 2026 prints."
+            "text": "Yes. All cards are searchable by default so you can include older favorites you played in 2026. Check “2026 releases only” in the search modal to filter to cards released in 2026 (reprints included)."
           }
         },
         {
@@ -86,6 +86,14 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "No. The 2026 Edition uses its own browser storage key so you can keep and switch between both lists freely."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I share both the image and link together on X or Bluesky?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. On mobile, the native share sheet lets you share the grid image, hashtags, and link together. On desktop, the image is copied to your clipboard automatically when the post composer opens—just paste (Ctrl+V / Cmd+V) to attach it."
           }
         }
       ]
@@ -98,7 +106,7 @@
 
 <header>
   <div class="top-bar">
-    <nav class="mode-nav" aria-label="Theme switch">
+    <nav class="mode-nav" aria-label="Edition">
       <a class="mode-tab" href="en.html">All-Time 9</a>
       <a class="mode-tab mode-2026 active" href="2026-en.html" aria-current="page">2026 Edition <span class="mode-badge">NEW</span></a>
     </nav>
@@ -132,7 +140,7 @@
 
   <aside class="promo-section" aria-label="Sponsored & Support">
     <div class="promo-header">
-      <span class="promo-badge">PR</span>
+      <span class="promo-badge">Ad</span>
       <span class="promo-title">Shop MTG &amp; Support This Tool</span>
     </div>
     <div class="promo-grid">
@@ -155,23 +163,27 @@
 
   <section class="guide-section" aria-labelledby="guide-heading">
     <h2 id="guide-heading">My 9 MTG Cards of 2026 — How to Use</h2>
-    <p class="guide-lead">Look back on your 2026 Magic: The Gathering highlights—your MVP commander, breakout limited bomb, or pet combo piece—and share a crisp 3×3 grid.</p>
+    <p class="guide-lead">Pick the 9 cards that defined your 2026 in Magic: The Gathering—your MVP commander, a breakout Limited bomb, or a pet card—and share them as a 3×3 grid.</p>
     <ol class="guide-steps">
       <li>Tap any empty slot to open the card search modal.</li>
-      <li>Search in English or Japanese, and optionally check “2026 releases only” to narrow to new cards.</li>
-      <li>Switch artworks via “Versions” and drag &amp; drop to arrange your 3×3 layout.</li>
+      <li>Search by card name in English or Japanese, and optionally check “2026 releases only” to filter to cards released in 2026 (reprints included).</li>
+      <li>Switch art or printings via “Versions,” and drag to reorder (on mobile, press and hold, then drag).</li>
       <li>Share on X, Bluesky, or Reddit—or save a PNG image and copy your direct link.</li>
     </ol>
 
     <h3>FAQ</h3>
     <div class="faq-list">
       <details class="faq-item">
-        <summary>Can I pick cards printed before 2026?</summary>
-        <p>Yes. All cards are searchable by default; turn on “2026 releases only” whenever you want to filter specifically to 2026 sets.</p>
+        <summary>Can I pick cards released before 2026?</summary>
+        <p>Yes. All cards are searchable by default so you can include older favorites you played in 2026. Check “2026 releases only” in the search modal to filter to cards released in 2026 (reprints included).</p>
       </details>
       <details class="faq-item">
         <summary>Will my regular All-Time 9 picks be overwritten?</summary>
-        <p>No. Both modes store your picks separately in your browser so you can switch back and forth anytime.</p>
+        <p>No. The 2026 Edition uses its own browser storage key so you can keep and switch between both lists freely.</p>
+      </details>
+      <details class="faq-item">
+        <summary>Can I share both the image and link together on X or Bluesky?</summary>
+        <p>Yes. On mobile, the native share sheet lets you share the grid image, hashtags, and link together. On desktop, the image is copied to your clipboard automatically when the post composer opens—just paste (Ctrl+V / Cmd+V) to attach it.</p>
       </details>
     </div>
   </section>
@@ -180,10 +192,10 @@
 <footer>
   <p class="footer-credit">Created by <a href="https://so1ro.com/" target="_blank" rel="noopener">Soichiro (so1ro.com)</a></p>
   <div class="footer-socials">
-    <a href="https://x.com/black777cat" target="_blank" rel="noopener" title="X (Twitter)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg></a>
-    <a href="https://bsky.app/profile/black777cat.bsky.social" target="_blank" rel="noopener" title="Bluesky"><svg viewBox="0 0 568 501" fill="currentColor"><path d="M123.121 33.664C188.241 82.553 258.281 181.68 284 234.873c25.719-53.192 95.759-152.32 160.879-201.21C491.866-1.611 568-28.906 568 57.947c0 17.346-9.945 145.713-15.778 166.555-20.275 72.453-94.155 90.933-159.875 79.748C507.222 323.8 536.444 388.56 473.333 453.32c-119.86 122.992-172.272-30.859-185.702-70.281-2.462-7.227-3.614-10.608-3.631-7.733-.017-2.875-1.169.506-3.631 7.733-13.43 39.422-65.842 193.273-185.702 70.281-63.111-64.76-33.889-129.52 80.986-149.071-65.72 11.185-139.6-7.295-159.875-79.748C10.945 203.659 1 75.291 1 57.946 1-28.906 76.134-1.611 123.121 33.664Z"/></svg></a>
+    <a href="https://x.com/black777cat" target="_blank" rel="noopener" title="X (Twitter)" aria-label="X (Twitter)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg></a>
+    <a href="https://bsky.app/profile/black777cat.bsky.social" target="_blank" rel="noopener" title="Bluesky" aria-label="Bluesky"><svg aria-hidden="true" viewBox="0 0 568 501" fill="currentColor"><path d="M123.121 33.664C188.241 82.553 258.281 181.68 284 234.873c25.719-53.192 95.759-152.32 160.879-201.21C491.866-1.611 568-28.906 568 57.947c0 17.346-9.945 145.713-15.778 166.555-20.275 72.453-94.155 90.933-159.875 79.748C507.222 323.8 536.444 388.56 473.333 453.32c-119.86 122.992-172.272-30.859-185.702-70.281-2.462-7.227-3.614-10.608-3.631-7.733-.017-2.875-1.169.506-3.631 7.733-13.43 39.422-65.842 193.273-185.702 70.281-63.111-64.76-33.889-129.52 80.986-149.071-65.72 11.185-139.6-7.295-159.875-79.748C10.945 203.659 1 75.291 1 57.946 1-28.906 76.134-1.611 123.121 33.664Z"/></svg></a>
   </div>
-  <p class="footer-links"><a href="https://so1ro.com/" target="_blank" rel="noopener">Tools Portal</a> / <a href="https://pearon.so1ro.com/" target="_blank" rel="noopener">Pearon (Event Matchmaking)</a> / <a href="https://note.com/black777cat" target="_blank" rel="noopener">note</a> / <a href="https://commander-hareruya.so1ro.com/" target="_blank" rel="noopener">EDH Card Image List</a> / <a href="https://www.amazon.jp/hz/wishlist/ls/1Z0X9ZM1D65A7?ref_=wl_share" target="_blank" rel="noopener">Wishlist</a> / <a href="https://so1ro.com/privacy" target="_blank" rel="noopener">Privacy Policy</a></p>
+  <p class="footer-links"><a href="https://so1ro.com/" target="_blank" rel="noopener">Tools Portal</a> / <a href="https://pearon.so1ro.com/" target="_blank" rel="noopener">Pearon (Event Matchmaking)</a> / <a href="https://note.com/black777cat" target="_blank" rel="noopener">note</a> / <a href="https://commander-hareruya.so1ro.com/" target="_blank" rel="noopener">EDH Card Image List</a> / <a href="https://www.amazon.jp/hz/wishlist/ls/1Z0X9ZM1D65A7?ref_=wl_share" target="_blank" rel="noopener">Amazon Wishlist</a> / <a href="https://so1ro.com/privacy" target="_blank" rel="noopener">Privacy Policy</a></p>
   <p class="footer-legal">Card data &amp; images from <a href="https://scryfall.com/" target="_blank" rel="noopener">Scryfall</a>. This site is unofficial Fan Content permitted under the <a href="https://company.wizards.com/en/legal/fancontentpolicy" target="_blank" rel="noopener">Fan Content Policy</a>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. &copy;Wizards of the Coast LLC.</p>
   <p class="footer-legal">As an Amazon Associate, this site earns from qualifying purchases.</p>
 </footer>
@@ -216,8 +228,8 @@
   </div>
 </div>
 
-<script src="core.js?v=20261212d"></script>
-<script src="lang-en.js?v=20261212d"></script>
+<script src="core.js?v=20261213a"></script>
+<script src="lang-en.js?v=20261213a"></script>
 <script>
 window.SITE_CONFIG = {
   theme: "2026",
@@ -230,6 +242,6 @@ Object.assign(window.SITE_LANG, {
   imageTitle: "My 9 MTG Cards of 2026"
 });
 </script>
-<script src="app.js?v=20261212d"></script>
+<script src="app.js?v=20261213a"></script>
 </body>
 </html>
