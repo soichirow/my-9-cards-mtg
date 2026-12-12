@@ -237,7 +237,7 @@ test("全4ページにペアロン・EDHオタクカード一覧へのフッタ�
   for (const file of ["index.html", "en.html", "2026.html", "2026-en.html"]) {
     const html = read(file);
     assert.match(html, /https:\/\/pearon\.so1ro\.com\//, `${file} missing Pearon link`);
-    assert.match(html, /https:\/\/soichirow\.github\.io\/edh-hareruya\//, `${file} missing EDH Otaku card link`);
+    assert.match(html, /https:\/\/commander-hareruya\.so1ro\.com\//, `${file} missing EDH Otaku card link`);
     assert.match(html, /https:\/\/link\.amazon\/B08zqgmBK/, `${file} missing Amazon PR link`);
     assert.match(html, /rel="noopener sponsored"/, `${file} missing sponsored attribute on Amazon link`);
     assert.match(html, /class="promo-section"/, `${file} missing promo section`);
