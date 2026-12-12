@@ -692,17 +692,18 @@ main {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
   padding: 6px 4px;
   border: 1.5px solid #cbd5e1;
-  border-radius: 999px;
+  border-radius: 10px;
   background: #f8fafc;
   color: #475569;
   font-size: 0.74rem;
   font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+  transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.1s;
   user-select: none;
+  line-height: 1;
 }
 
 .color-chip:hover {
@@ -714,28 +715,20 @@ main {
   transform: scale(0.96);
 }
 
-.color-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
+.mana-icon {
+  width: 16px;
+  height: 16px;
+  display: block;
   flex-shrink: 0;
-  border: 1px solid rgba(15, 23, 42, 0.2);
+  border-radius: 50%;
 }
 
-.color-w .color-dot { background: #fef08a; }
-.color-u .color-dot { background: #3b82f6; }
-.color-b .color-dot { background: #334155; }
-.color-r .color-dot { background: #ef4444; }
-.color-g .color-dot { background: #22c55e; }
-.color-c .color-dot { background: #cbd5e1; }
-
-.color-chip.color-w.active { background: #fef9c3; border-color: #eab308; color: #854d0e; }
-.color-chip.color-u.active { background: #dbeafe; border-color: #2563eb; color: #1d4ed8; }
-.color-chip.color-b.active { background: #1e293b; border-color: #0f172a; color: #f8fafc; }
-.color-chip.color-b.active .color-dot { background: #94a3b8; border-color: rgba(255, 255, 255, 0.4); }
-.color-chip.color-r.active { background: #fee2e2; border-color: #dc2626; color: #b91c1c; }
-.color-chip.color-g.active { background: #dcfce7; border-color: #16a34a; color: #15803d; }
-.color-chip.color-c.active { background: #e2e8f0; border-color: #64748b; color: #334155; }
+.color-chip.color-w.active { background: #fef9c3; border-color: #eab308; color: #854d0e; box-shadow: 0 0 0 2px rgba(234, 179, 8, 0.22); }
+.color-chip.color-u.active { background: #dbeafe; border-color: #2563eb; color: #1d4ed8; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2); }
+.color-chip.color-b.active { background: #1e293b; border-color: #0f172a; color: #f8fafc; box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.25); }
+.color-chip.color-r.active { background: #fee2e2; border-color: #dc2626; color: #b91c1c; box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2); }
+.color-chip.color-g.active { background: #dcfce7; border-color: #16a34a; color: #15803d; box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.2); }
+.color-chip.color-c.active { background: #e2e8f0; border-color: #64748b; color: #1e293b; box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.22); }
 
 .modal-options {
   padding: 2px 20px 6px;
@@ -760,7 +753,7 @@ main {
 }
 
 .modal-status {
-  padding: 0 20px;
+  padding: 4px 20px 8px;
   font-size: 0.8rem;
   color: #94a3b8;
   min-height: 1.2em;

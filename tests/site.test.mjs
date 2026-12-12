@@ -329,16 +329,20 @@ test("lang-en.js と全4HTMLのスクリプト読み込み順が正しい", () =
 
   for (const file of ["index.html", "2026.html"]) {
     const html = read(file);
-    assert.ok(html.indexOf('<script src="core.js"></script>') !== -1, `${file} missing core.js`);
-    assert.ok(html.indexOf('<script src="core.js"></script>') < html.indexOf('<script src="app.js"></script>'), `${file} script order invalid`);
+    const iCore = html.search(/<script src="core\.js(\?v=[^"]+)?"><\/script>/);
+    const iApp = html.search(/<script src="app\.js(\?v=[^"]+)?"><\/script>/);
+    assert.ok(iCore !== -1 && iApp !== -1, `${file} missing core.js or app.js`);
+    assert.ok(iCore < iApp, `${file} script order invalid`);
+    assert.match(html, /href="style\.css\?v=[^"]+"/, `${file} missing cache-busted style.css`);
   }
   for (const file of ["en.html", "2026-en.html"]) {
     const html = read(file);
-    const iCore = html.indexOf('<script src="core.js"></script>');
-    const iLang = html.indexOf('<script src="lang-en.js"></script>');
-    const iApp = html.indexOf('<script src="app.js"></script>');
+    const iCore = html.search(/<script src="core\.js(\?v=[^"]+)?"><\/script>/);
+    const iLang = html.search(/<script src="lang-en\.js(\?v=[^"]+)?"><\/script>/);
+    const iApp = html.search(/<script src="app\.js(\?v=[^"]+)?"><\/script>/);
     assert.ok(iCore !== -1 && iLang !== -1 && iApp !== -1, `${file} missing core.js / lang-en.js / app.js`);
     assert.ok(iCore < iLang && iLang < iApp, `${file} script order invalid`);
+    assert.match(html, /href="style\.css\?v=[^"]+"/, `${file} missing cache-busted style.css`);
   }
 });
 
