@@ -72,18 +72,87 @@
     return isEnPage ? langCode === "en" : (langCode === "ja" || langCode === "en");
   }
 
+  var COLOR_ORDER = ["w", "u", "b", "r", "g"];
+
+  function normalizeSelectedColors(currentColors, toggledColor) {
+    var list = Array.isArray(currentColors) ? currentColors.map(function (c) { return String(c).toLowerCase(); }) : [];
+    var target = toggledColor ? String(toggledColor).toLowerCase() : "";
+    if (!target) {
+      if (list.indexOf("c") !== -1) return ["c"];
+      return COLOR_ORDER.filter(function (c) { return list.indexOf(c) !== -1; });
+    }
+    if (target === "c") {
+      return list.indexOf("c") !== -1 ? [] : ["c"];
+    }
+    if (COLOR_ORDER.indexOf(target) === -1) {
+      return normalizeSelectedColors(list, "");
+    }
+    var next = list.filter(function (c) { return c !== "c" && COLOR_ORDER.indexOf(c) !== -1; });
+    var idx = next.indexOf(target);
+    if (idx !== -1) {
+      next.splice(idx, 1);
+    } else {
+      next.push(target);
+    }
+    return COLOR_ORDER.filter(function (c) { return next.indexOf(c) !== -1; });
+  }
+
   function buildUserSearchQuery(opts) {
     var query = (opts && typeof opts.query === "string") ? opts.query.trim() : "";
-    if (!query) return "";
+    var colors = normalizeSelectedColors(opts && opts.colors, "");
+    var hasYearFilter = Boolean(opts && opts.filterYear && opts.releaseYear);
+    if (!query && colors.length === 0 && !hasYearFilter) return "";
     var parts = [];
-    if (!opts.includeAllLangs) {
-      parts.push(opts.isEnPage ? "lang:en" : "(lang:ja OR lang:en)");
+    if (!opts || !opts.includeAllLangs) {
+      parts.push(opts && opts.isEnPage ? "lang:en" : "(lang:ja OR lang:en)");
     }
-    if (opts.filterYear && opts.releaseYear) {
+    if (hasYearFilter) {
       parts.push("year=" + opts.releaseYear);
     }
-    parts.push(query);
+    if (colors.length > 0) {
+      if (colors[0] === "c") {
+        parts.push("c:c");
+      } else {
+        parts.push("c>=" + colors.join(""));
+      }
+    }
+    if (query) {
+      parts.push(query);
+    }
     return parts.join(" ");
+  }
+
+  function formatSearchHttpError(status, errBody, isEnPage) {
+    var code = errBody && errBody.code ? String(errBody.code) : "";
+    if (status === 404 || code === "not_found") {
+      return isEnPage
+        ? "No matching cards found. Try another spelling or filter."
+        : "該当するカードが見つかりませんでした。別の表記や条件でお試しください。";
+    }
+    if (status === 400 || code === "bad_request") {
+      return isEnPage
+        ? "Could not understand the search query. Please try a simpler card name."
+        : "検索キーワードをうまく解釈できませんでした。シンプルなカード名でお試しください。";
+    }
+    if (status === 429) {
+      return isEnPage
+        ? "Search is busy right now. Please wait a moment and try again."
+        : "検索が混み合っています。少し待ってからもう一度お試しください。";
+    }
+    if (status >= 500) {
+      return isEnPage
+        ? "Card search server (Scryfall) is temporarily unavailable. Please try again shortly."
+        : "カード検索サーバー（Scryfall）が一時的に応答していません。少し時間をおいてお試しください。";
+    }
+    return isEnPage
+      ? "Search failed (error " + status + "). Please try again."
+      : "検索に失敗しました（エラー " + status + "）。時間をおいてもう一度お試しください。";
+  }
+
+  function formatNetworkError(isEnPage) {
+    return isEnPage
+      ? "Network error. Please check your internet connection and try again."
+      : "通信に失敗しました。インターネット接続をご確認のうえ、もう一度お試しください。";
   }
 
   function getCardImageUrl(card) {
@@ -172,7 +241,10 @@
     parseCardCodes: parseCardCodes,
     buildBatchSearchQuery: buildBatchSearchQuery,
     isAllowedDefaultLang: isAllowedDefaultLang,
+    normalizeSelectedColors: normalizeSelectedColors,
     buildUserSearchQuery: buildUserSearchQuery,
+    formatSearchHttpError: formatSearchHttpError,
+    formatNetworkError: formatNetworkError,
     getCardImageUrl: getCardImageUrl,
     getCardDisplayName: getCardDisplayName,
     serializeCardForCache: serializeCardForCache,

@@ -29,7 +29,7 @@
     verClosed: "▼ 他Ver",
     verLoading: "読込中",
     verNone: "バージョンなし",
-    enterQuery: "検索クエリを入力してください",
+    enterQuery: "カード名を入力するか、色を選んで検索してください",
     searching: "検索中...",
     showingOf: function (shown, total) { return total + "件中 " + shown + "件を表示"; },
     showMore: function (shown, total) { return "さらに表示（" + shown + " / " + total + "）"; },
@@ -56,7 +56,7 @@
     imageSaved: "画像を保存しました！",
     imageCopied: "画像をコピーしました！",
     imageCopyFailed: "画像のコピーに対応していない環境です。保存ボタンをお使いください。",
-    imageError: function (msg) { return "画像の生成に失敗しました: " + msg; },
+    imageError: function () { return "画像の生成に失敗しました。時間をおいてもう一度お試しください。"; },
     saveAsImage: "画像で保存",
     previewTitle: "画像プレビュー・保存",
     layoutTall: "縦長 3×3",
@@ -148,10 +148,12 @@
   var modalClose = document.getElementById("modalClose");
   var searchInput = document.getElementById("searchInput");
   var searchBtn = document.getElementById("searchBtn");
+  var colorFilterEl = document.getElementById("colorFilter");
   var allLangCheck = document.getElementById("allLangCheck");
   var yearFilterCheck = document.getElementById("yearFilterCheck");
   var statusEl = document.getElementById("status");
   var resultsEl = document.getElementById("results");
+  var selectedColors = [];
 
   // ════════════════════════════════════════
   //  Helpers
@@ -316,8 +318,31 @@
     }
   }
 
+  function syncColorChipsUI() {
+    if (!colorFilterEl) return;
+    colorFilterEl.querySelectorAll(".color-chip").forEach(function (btn) {
+      var c = (btn.dataset.color || "").toLowerCase();
+      var active = selectedColors.indexOf(c) !== -1;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+  }
+
+  function resetSelectedColors() {
+    selectedColors = [];
+    syncColorChipsUI();
+  }
+
+  function hasSearchCriteria() {
+    var hasQuery = Boolean(searchInput.value.trim());
+    var hasColors = selectedColors.length > 0;
+    var hasYear = Boolean(yearFilterCheck && yearFilterCheck.checked && RELEASE_YEAR);
+    return hasQuery || hasColors || hasYear;
+  }
+
   function openModal(index) {
     abortActiveSearch();
+    resetSelectedColors();
     modalLastFocusedEl = document.activeElement;
     activeSlotIndex = index;
     var card = selected[index];
@@ -336,6 +361,7 @@
 
   function closeModal() {
     abortActiveSearch();
+    resetSelectedColors();
     activeSlotIndex = -1;
     modalOverlay.classList.remove("open");
     syncBodyModalState();
@@ -349,6 +375,7 @@
     if (!card || !card.prints_search_uri) return;
 
     abortActiveSearch();
+    resetSelectedColors();
     var token = searchRequestToken;
     var controller = typeof AbortController !== "undefined" ? new AbortController() : null;
     searchController = controller;
@@ -381,7 +408,7 @@
       renderResults(versions);
     } catch (err) {
       if (token !== searchRequestToken || (err && err.name === "AbortError")) return;
-      setStatus(T.networkError(err.message), true);
+      setStatus(Core.formatNetworkError(IS_EN_PAGE), true);
       resultsEl.replaceChildren();
     } finally {
       if (searchController === controller) {
@@ -876,7 +903,16 @@
 
   async function doSearch() {
     var query = searchInput.value.trim();
-    if (!query) { setStatus(T.enterQuery); return; }
+    var filterYear = Boolean(yearFilterCheck && yearFilterCheck.checked && RELEASE_YEAR);
+    var fullQuery = Core.buildUserSearchQuery({
+      query: query,
+      colors: selectedColors,
+      includeAllLangs: Boolean(allLangCheck.checked),
+      isEnPage: IS_EN_PAGE,
+      filterYear: filterYear,
+      releaseYear: RELEASE_YEAR
+    });
+    if (!fullQuery) { setStatus(T.enterQuery); return; }
 
     abortActiveSearch();
     var token = searchRequestToken;
@@ -890,20 +926,16 @@
     currentShownCards = 0;
 
     try {
-      var filterYear = Boolean(yearFilterCheck && yearFilterCheck.checked && RELEASE_YEAR);
-      track("search_cards", { include_all_langs: Boolean(allLangCheck.checked), release_year_only: filterYear });
-      var fullQuery = Core.buildUserSearchQuery({
-        query: query,
-        includeAllLangs: Boolean(allLangCheck.checked),
-        isEnPage: IS_EN_PAGE,
-        filterYear: filterYear,
-        releaseYear: RELEASE_YEAR
+      track("search_cards", {
+        include_all_langs: Boolean(allLangCheck.checked),
+        release_year_only: filterYear,
+        color_filter: selectedColors.join("") || "any"
       });
       var url = API_BASE + "/cards/search?q=" + encodeURIComponent(fullQuery) + "&include_multilingual=true";
       await fetchAndAppendResults(url, true, token, controller);
     } catch (err) {
       if (token !== searchRequestToken || (err && err.name === "AbortError")) return;
-      setStatus(T.networkError(err.message), true);
+      setStatus(Core.formatNetworkError(IS_EN_PAGE), true);
       resultsEl.replaceChildren();
     } finally {
       if (searchController === controller) {
@@ -928,8 +960,8 @@
       var errBody = null;
       try { errBody = await resp.json(); } catch (e) { /* ignore */ }
       if (token !== searchRequestToken) return;
-      var errMsg = (errBody && errBody.details) ? errBody.details : "HTTP " + resp.status;
-      setStatus(T.searchError(errMsg), true);
+      var isNotFound = resp.status === 404 || (errBody && errBody.code === "not_found");
+      setStatus(Core.formatSearchHttpError(resp.status, errBody, IS_EN_PAGE), !isNotFound);
       if (isFirstPage) resultsEl.replaceChildren();
       return;
     }
@@ -1171,7 +1203,7 @@
       appendRestoreDraftButton();
     } catch (err) {
       hasInitialized = true;
-      setRestoreStatus(T.restoreError(err.message), true);
+      setRestoreStatus(Core.formatNetworkError(IS_EN_PAGE), true);
       appendRestoreDraftButton();
     }
   }
@@ -1749,10 +1781,27 @@
       doSearch();
     }
   });
+  if (colorFilterEl) {
+    colorFilterEl.addEventListener("click", function (e) {
+      var btn = e.target.closest(".color-chip");
+      if (!btn || !btn.dataset.color) return;
+      selectedColors = Core.normalizeSelectedColors(selectedColors, btn.dataset.color);
+      syncColorChipsUI();
+      if (modalOverlay.classList.contains("open")) {
+        if (hasSearchCriteria()) {
+          doSearch();
+        } else {
+          abortActiveSearch();
+          setStatus("");
+          resultsEl.replaceChildren();
+        }
+      }
+    });
+  }
   if (allLangCheck) {
     allLangCheck.addEventListener("change", function () {
       savePrefs({ allLang: Boolean(allLangCheck.checked) });
-      if (modalOverlay.classList.contains("open") && searchInput.value.trim()) {
+      if (modalOverlay.classList.contains("open") && hasSearchCriteria()) {
         doSearch();
       }
     });
@@ -1760,8 +1809,14 @@
   if (yearFilterCheck) {
     yearFilterCheck.addEventListener("change", function () {
       savePrefs({ yearFilter: Boolean(yearFilterCheck.checked) });
-      if (modalOverlay.classList.contains("open") && searchInput.value.trim()) {
-        doSearch();
+      if (modalOverlay.classList.contains("open")) {
+        if (hasSearchCriteria()) {
+          doSearch();
+        } else {
+          abortActiveSearch();
+          setStatus("");
+          resultsEl.replaceChildren();
+        }
       }
     });
   }

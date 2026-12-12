@@ -365,3 +365,63 @@ test("DOM安全性: app.js が innerHTML を使用していない", () => {
   const appJs = read("app.js");
   assert.doesNotMatch(appJs, /\.innerHTML\b/);
 });
+
+test("色フィルタ: トグル・無色排他・クエリ生成（空欄+色/2026年対応）が正しい", () => {
+  assert.deepEqual(Core.normalizeSelectedColors([], "r"), ["r"]);
+  assert.deepEqual(Core.normalizeSelectedColors(["r"], "u"), ["u", "r"]);
+  assert.deepEqual(Core.normalizeSelectedColors(["u", "r"], "r"), ["u"]);
+  // 無色は WUBRG と排他
+  assert.deepEqual(Core.normalizeSelectedColors(["u", "r"], "c"), ["c"]);
+  assert.deepEqual(Core.normalizeSelectedColors(["c"], "g"), ["g"]);
+  assert.deepEqual(Core.normalizeSelectedColors(["c"], "c"), []);
+
+  // 空欄でも色があれば検索クエリが組み立てられる
+  assert.equal(
+    Core.buildUserSearchQuery({ query: "", colors: ["r"], includeAllLangs: false, isEnPage: false, filterYear: false, releaseYear: "" }),
+    "(lang:ja OR lang:en) c>=r"
+  );
+  assert.equal(
+    Core.buildUserSearchQuery({ query: "ドラゴン", colors: ["r", "g"], includeAllLangs: false, isEnPage: false, filterYear: true, releaseYear: "2026" }),
+    "(lang:ja OR lang:en) year=2026 c>=rg ドラゴン"
+  );
+  assert.equal(
+    Core.buildUserSearchQuery({ query: "", colors: ["c"], includeAllLangs: false, isEnPage: true, filterYear: false, releaseYear: "" }),
+    "lang:en c:c"
+  );
+  assert.equal(
+    Core.buildUserSearchQuery({ query: "", colors: [], includeAllLangs: false, isEnPage: false, filterYear: true, releaseYear: "2026" }),
+    "(lang:ja OR lang:en) year=2026"
+  );
+
+  // 全4HTMLに6色チップがある
+  for (const file of ["index.html", "2026.html", "en.html", "2026-en.html"]) {
+    const html = read(file);
+    assert.match(html, /id="colorFilter"/, `${file} missing #colorFilter`);
+    for (const c of ["w", "u", "b", "r", "g", "c"]) {
+      assert.match(html, new RegExp(`data-color="${c}"`), `${file} missing color chip ${c}`);
+    }
+  }
+});
+
+test("エラー文の日本語化・ローカライズ: Scryfall生の英語エラー文を出さない", () => {
+  const ja404 = Core.formatSearchHttpError(404, { code: "not_found", details: "Your query didn't match any cards." }, false);
+  assert.match(ja404, /見つかりませんでした/);
+  assert.doesNotMatch(ja404, /Your query/);
+
+  const ja400 = Core.formatSearchHttpError(400, { code: "bad_request", details: "All of your terms were ignored." }, false);
+  assert.match(ja400, /解釈できませんでした/);
+
+  const ja429 = Core.formatSearchHttpError(429, null, false);
+  assert.match(ja429, /混み合って/);
+
+  const ja503 = Core.formatSearchHttpError(503, null, false);
+  assert.match(ja503, /応答していません/);
+
+  const jaNet = Core.formatNetworkError(false);
+  assert.match(jaNet, /通信に失敗しました/);
+
+  const en404 = Core.formatSearchHttpError(404, { code: "not_found" }, true);
+  assert.match(en404, /No matching cards found/);
+  const enNet = Core.formatNetworkError(true);
+  assert.match(enNet, /Network error/);
+});
