@@ -325,7 +325,7 @@ async function handleOgImage(request, env, ctx) {
   }
 
   const normalizedKeyUrl = new URL("/api/og", url.origin);
-  normalizedKeyUrl.searchParams.set("v", "4");
+  normalizedKeyUrl.searchParams.set("v", "5");
   normalizedKeyUrl.searchParams.set("theme", theme);
   normalizedKeyUrl.searchParams.set("lang", lang);
   normalizedKeyUrl.searchParams.set("layout", layoutName);
